@@ -1,50 +1,79 @@
-﻿#if v1_3
+#if v1_3
 using System;
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Reflection;
+using BepInEx.CupheadDebugMod.Rng;
 using HarmonyLib;
 using UnityEngine;
-using static BepInEx.CupheadDebugMod.Config.Settings;
-using static BepInEx.CupheadDebugMod.Config.SettingsEnums;
+using MonoMod.Cil;
+using OpCodes = Mono.Cecil.Cil.OpCodes;
 
 namespace BepInEx.CupheadDebugMod.Components.RNG;
 
+// All values come from RngState, which passes vanilla results through untouched and only
+// resolves configured spots (see Rng/RngSpots.cs for the catalog).
 [HarmonyPatch]
-internal class SnowCultPatternSelector {
+internal class SnowCultPatternSelector : PluginComponent {
+
+    private static Level.Mode Mode => Level.ScoringData.difficulty;
+
+    // Phase 1 walks one fixed attack cycle from a rolled start; the fight always opens on
+    // a Cones entry, which is why the catalog grays out every other row.
     [HarmonyPatch(typeof(SnowCultLevelWizard), nameof(SnowCultLevelWizard.LevelInit))]
     [HarmonyPostfix]
-    public static void SnowCultPhaseOnePatternManipulator(ref SnowCultLevelWizard __instance) {
-        if (SnowCultPhaseOnePattern.Value != SnowCultPhaseOnePatterns.Random) {
-            __instance.properties.CurrentState.patternIndex = Utility.GetUserPattern<SnowCultPhaseOnePatterns>((int) SnowCultPhaseOnePattern.Value);
+    public static void SnowCultPhaseOnePatternManipulator(SnowCultLevelWizard __instance) {
+        LevelProperties.SnowCult.State state = __instance.properties.CurrentState;
+        if (state.patterns.Length < 2) {
+            return;
+        }
+        state.patternIndex = RngState.Index(
+            RngSpots.SnowPhase1Pattern, Mode, state.patternIndex, state.patterns.Length, true);
+    }
+
+    // The first cone shot aims at one flattened entry of the location cycle; later shots
+    // follow the cycle in order. The PatternString pops advance before reading, so the
+    // pin lands on the entry just before the chosen one.
+    [HarmonyPatch(typeof(SnowCultLevelWizard), nameof(SnowCultLevelWizard.LevelInit))]
+    [HarmonyPostfix]
+    public static void SnowCultPhaseOneStartPositionManipulator(SnowCultLevelWizard __instance) {
+        PatternString locations = __instance.attackLocationString;
+        if (locations == null) {
+            return;
+        }
+        int flat = RngState.Index(RngSpots.SnowPhase1Position, Mode, -1, FlattenedLength(locations), true);
+        if (flat >= 0) {
+            ApplyFlattened(locations, flat);
         }
     }
 
-    [HarmonyPatch(typeof(SnowCultLevelWizard), nameof(SnowCultLevelWizard.LevelInit))]
-    [HarmonyPostfix]
-    public static void SnowCultPhaseOneStartPositionManipulator(ref SnowCultLevelWizard __instance) {
-        if (SnowCultPhaseOneStartPosition.Value != SnowCultPhaseOneStartPositions.Random) {
-            int userPattern = Utility.GetUserPattern<SnowCultPhaseOneStartPositions>((int) SnowCultPhaseOneStartPosition.Value);
-            int runningTotal = 0;
-            for (int i = 0; i <= __instance.attackLocationString.mainPatternString.Length; i++) {
-                int count = __instance.attackLocationString.mainPatternString[i].Split(',').Length;
+    private static int FlattenedLength(PatternString locations) {
+        int total = 0;
+        foreach (string row in locations.mainPatternString) {
+            total += row.Split(new[] { ',' }).Length;
+        }
+        return total;
+    }
 
-                if (userPattern < runningTotal + count) {
-                    __instance.attackLocationString.mainIndex = i;
-                    __instance.attackLocationString.subIndex = userPattern - runningTotal;
-                    __instance.attackLocationString.subPatternString = __instance.attackLocationString.mainPatternString[i].Split(',');
-                    break;
-                }
-
-                runningTotal += count;
+    private static void ApplyFlattened(PatternString locations, int flat) {
+        int running = 0;
+        for (int main = 0; main < locations.mainPatternString.Length; main++) {
+            int count = locations.mainPatternString[main].Split(new[] { ',' }).Length;
+            if (flat < running + count) {
+                locations.mainIndex = main;
+                locations.subIndex = flat - running;
+                locations.subPatternString = locations.mainPatternString[main].Split(new[] { ',' });
+                return;
             }
+            running += count;
         }
     }
 
+    // The yeti walks one fixed S/J/L/P cycle from a rolled start. The game's own intro
+    // and pattern coroutines are replaced wholesale (identical across versions) so the
+    // single roll can be resolved without IL surgery.
     [HarmonyPatch(typeof(SnowCultLevelYeti), nameof(SnowCultLevelYeti.StartYeti))]
     [HarmonyPrefix]
-    public static bool SnowCultPhaseTwoPatternManipulator(ref SnowCultLevelYeti __instance) {
+    public static bool SnowCultPhaseTwoPatternManipulator(SnowCultLevelYeti __instance) {
         __instance.StartCoroutine(new_intro_cr(__instance));
         if (Level.Current.mode != Level.Mode.Easy) {
             __instance.StartCoroutine(__instance.bats_attack_cr());
@@ -78,15 +107,11 @@ internal class SnowCultPatternSelector {
 
     private static IEnumerator new_do_patterns_cr(SnowCultLevelYeti __instance) {
         LevelProperties.SnowCult.Yeti p = __instance.properties.CurrentState.yeti;
-        __instance.patternString = p.yetiPatternString.Split(new char[]
-        {
-            ','
-        });
-        if (SnowCultPhaseTwoPattern.Value != SnowCultPhaseTwoPatterns.Random) {
-            __instance.patternStringIndex = (int) SnowCultPhaseTwoPattern.Value - 1;
-        } else {
-            __instance.patternStringIndex = UnityEngine.Random.Range(0, __instance.patternString.Length);
-        }
+        __instance.patternString = p.yetiPatternString.Split(new char[] { ',' });
+        __instance.patternStringIndex = RngState.Index(
+            RngSpots.SnowPhase2Pattern, Mode,
+            UnityEngine.Random.Range(0, __instance.patternString.Length),
+            __instance.patternString.Length, false);
         while (!__instance.forceOutroToStart) {
             string text = __instance.patternString[__instance.patternStringIndex];
             if (text == null) {
@@ -122,12 +147,19 @@ internal class SnowCultPatternSelector {
         yield break;
     }
 
+    // Jack Frost walks one fixed attack cycle from a rolled start.
     [HarmonyPatch(typeof(SnowCultLevel), nameof(SnowCultLevel.OnStateChanged))]
     [HarmonyPostfix]
-    public static void SnowCultPhaseThreePatternManipulator(ref SnowCultLevel __instance) {
-        if (SnowCultPhaseThreePattern.Value != SnowCultPhaseThreePatterns.Random && __instance.properties.CurrentState.stateName == LevelProperties.SnowCult.States.JackFrost) {
-            __instance.properties.CurrentState.patternIndex = Utility.GetUserPattern<SnowCultPhaseThreePatterns>((int) SnowCultPhaseThreePattern.Value);
+    public static void SnowCultPhaseThreePatternManipulator(SnowCultLevel __instance) {
+        if (__instance.properties.CurrentState.stateName != LevelProperties.SnowCult.States.JackFrost) {
+            return;
         }
+        LevelProperties.SnowCult.State state = __instance.properties.CurrentState;
+        if (state.patterns.Length < 2) {
+            return;
+        }
+        state.patternIndex = RngState.Index(
+            RngSpots.SnowPhase3Pattern, Mode, state.patternIndex, state.patterns.Length, true);
     }
 }
 #endif

@@ -348,6 +348,8 @@ internal static class RngSpots {
     public const string DevilPhase1BouncerAngleStart = "Devil/Phase1/BouncerAngleStart";
     public const string DevilPhase1PinwheelAngleStart = "Devil/Phase1/PinwheelAngleStart";
     public const string DevilPhase1RingAngleStart = "Devil/Phase1/RingAngleStart";
+    public const string DevilPhase1ImpSide = "Devil/Phase1/ImpSide";
+    public const string DevilPhase1ImpPeek = "Devil/Phase1/ImpPeek";
 
     // The Devil — Phase 2 (Giant Head)
     public const string DevilPhase2PatternStart = "Devil/Phase2/PatternStart";
@@ -510,6 +512,115 @@ internal static class RngSpots {
     public const string MouseMoveMaxX = "Mouse/Main/MoveMaxX";
     public const string MouseBrokenMoveMaxX = "Mouse/BrokenCan/MoveMaxX";
 
+    // Captain Brineybeard. Phases number the fight's states in order, which differs per
+    // difficulty (Simple plays many short single-attack states). Regular/Expert phases
+    // 2-3 hold two attack lists the game picks between once per fight; a start index is
+    // rolled inside whichever list won. The gun volley pattern re-rolls per Peashot
+    // attack; the dogfish delay re-rolls per fish.
+    public const string PiratePhase2Overall = "Pirate/Phase2/Overall";
+    public const string PiratePhase2OverallStart = "Pirate/Phase2/OverallStart";
+    public const string PiratePhase3Overall = "Pirate/Phase3/Overall";
+    public const string PiratePhase3OverallStart = "Pirate/Phase3/OverallStart";
+    public const string PiratePhase4Overall = "Pirate/Phase4/Overall";
+    public const string PiratePhase7Overall = "Pirate/Phase7/Overall";
+    public const string PiratePhase1Gun = "Pirate/Phase1/Gun";
+    public const string PiratePhase2Gun = "Pirate/Phase2/Gun";
+    public const string PiratePhase3Gun = "Pirate/Phase3/Gun";
+    public const string PiratePhase4Gun = "Pirate/Phase4/Gun";
+    public const string PiratePhase5Gun = "Pirate/Phase5/Gun";
+    public const string PiratePhase6Gun = "Pirate/Phase6/Gun";
+    public const string PiratePhase7Gun = "Pirate/Phase7/Gun";
+    public const string PirateDogfishDelay = "Pirate/Dogfish/Delay";
+
+    // Cala Maria. The phase 1 attack cycle differs in order between Regular and Expert;
+    // Simple has a second attackable state mid-fight. The fish pair is shuffled once per
+    // fight and walked; the summon order is one of six permutations, walked from a start
+    // index. The spreadshot fish's parry shot and the final-phase pillars use start
+    // indexes into fixed cycles; the pufferfish re-rolls its spawn row and its parry
+    // spacing per summon attack.
+    public const string MermaidMainPattern = "FlyingMermaid/Phase1/Overall";
+    public const string MermaidGenericPattern = "FlyingMermaid/Phase2/Overall";
+    public const string MermaidFishType = "FlyingMermaid/Phase1/FishType";
+    public const string MermaidSummonOrder = "FlyingMermaid/Phase1/SummonOrder";
+    public const string MermaidSummonStart = "FlyingMermaid/Phase1/SummonStart";
+    public const string MermaidSpreadPink = "FlyingMermaid/Phase1/SpreadshotParry";
+    public const string MermaidPufferfishPattern = "FlyingMermaid/Phase1/PufferfishPattern";
+    public const string MermaidPufferfishParry = "FlyingMermaid/Phase1/PufferfishParry";
+    public const string MermaidPillarStart = "FlyingMermaid/Phase3/PillarStart";
+
+    // Phantom Express. Both rolls happen once per fight and then strictly alternate.
+    public const string TrainPumpkinSide = "Train/Main/PumpkinSide";
+    public const string TrainStartingGhoul = "Train/Lollipops/StartingGhoul";
+
+    // King Dice (the board and its minigames). Hearts are three independent rolls the
+    // game repeats whenever the board resets. Chips and the cigar walk fixed cycles from
+    // a rolled start; Hopus Pocus walks a 22-attack cycle; Pirouletta's minigame picks
+    // between a twirl round and a marble round per state step and re-rolls the twirl
+    // amount every twirl. Mr. Chimes picks the card layout once per fight and rolls the
+    // stuffed toy's angle, bounce count and angle addition starts once per fight.
+    public const string DiceHeart1 = "DicePalace/Board/Heart1";
+    public const string DiceHeart2 = "DicePalace/Board/Heart2";
+    public const string DiceHeart3 = "DicePalace/Board/Heart3";
+    public const string DiceCigarSpit = "DicePalace/Cigar/SpitCount";
+    public const string DiceChipsPattern = "DicePalace/Chips/Pattern";
+    public const string DiceRabbitPattern = "DicePalace/Rabbit/Overall";
+    public const string DiceRabbitParrySide = "DicePalace/Rabbit/ParrySide";
+    public const string DiceRouletteOverall = "DicePalace/Roulette/Overall";
+    public const string DiceRouletteTwirl = "DicePalace/Roulette/TwirlAmount";
+    public const string DiceMemoryCardSet = "DicePalace/MrChimes/CardSequence";
+    public const string DiceMemoryAngle = "DicePalace/MrChimes/Angle";
+    public const string DiceMemoryMaxCount = "DicePalace/MrChimes/BounceCount";
+    public const string DiceMemoryAngleAdd = "DicePalace/MrChimes/AngleAddition";
+
+#if v1_3
+    // Glumstone The Giant. All three rolls differ per difficulty. The platform removal
+    // order is one of seven rows picked once per phase; the sock puppet pop positions
+    // are flattened starts into the game's main/sub PatternString cycles.
+    public const string OldManMainPattern = "OldMan/Phase1/Overall";
+    public const string OldManPlatformRemoval = "OldMan/Phase2/PlatformRemoval";
+    public const string OldManPuppetLeft = "OldMan/Phase2/PuppetLeft";
+    public const string OldManPuppetRight = "OldMan/Phase2/PuppetRight";
+
+    // Mortimer Freeze. The phase 1 cycle can only begin on a Cones entry (the game skips
+    // everything else), the first attack position is a flattened start into the quad
+    // shot's location cycle, and the yeti / Jack Frost cycles are rolled per phase.
+    public const string SnowPhase1Pattern = "SnowCult/Phase1/Overall";
+    public const string SnowPhase1Position = "SnowCult/Phase1/AttackPosition";
+    public const string SnowPhase2Pattern = "SnowCult/Phase2/YetiPattern";
+    public const string SnowPhase3Pattern = "SnowCult/Phase3/Overall";
+
+    // The Howling Aces. The attack delay re-rolls per round; the attack type, parachute
+    // side and parachute parry strings are flattened starts; the terrier spin direction
+    // is rolled once per phase 2; the turret starts on one pattern string and then walks
+    // the strings in order.
+    public const string AirAttackDelay = "Airplane/Phase1/AttackDelay";
+    public const string AirAttackType = "Airplane/Phase1/AttackType";
+    public const string AirParachuteSide = "Airplane/Phase1/ParachuteSide";
+    public const string AirParachutePink = "Airplane/Phase1/ParachuteParry";
+    public const string AirTerrierRotation = "Airplane/Phase2/TerrierRotation";
+    public const string AirTurretPattern = "Airplane/Phase3/TurretPattern";
+
+    // The Moonshine Mob. The spider's first action is rolled once per phase; its
+    // position / action / action position are flattened starts; the mine placement is a
+    // flattened start; the anteater snout position is flattened and its action is a row
+    // pick.
+    public const string RumSpiderFirstAction = "RumRunners/Phase1/SpiderFirstAction";
+    public const string RumSpiderPosition = "RumRunners/Phase1/SpiderPosition";
+    public const string RumSpiderAction = "RumRunners/Phase1/SpiderAction";
+    public const string RumSpiderActionPosition = "RumRunners/Phase1/SpiderActionPosition";
+    public const string RumMinePlacement = "RumRunners/Phase1/MinePlacement";
+    public const string RumSnoutPosition = "RumRunners/Phase3/SnoutPosition";
+    public const string RumSnoutAction = "RumRunners/Phase3/SnoutAction";
+
+    // Chef Saltbaker. The table intro is rolled once per fight; the phase 1 cycle can
+    // never consume a Strawberry entry (the game skips it); the sugarcube parry walk
+    // starts at a rolled index; the phase 3 saw side is rolled once per phase.
+    public const string SaltTablePattern = "Saltbaker/Phase1/TablePattern";
+    public const string SaltMainPattern = "Saltbaker/Phase1/Overall";
+    public const string SaltSugarParry = "Saltbaker/Phase1/SugarcubeParry";
+    public const string SaltSawSide = "Saltbaker/Phase3/SawSide";
+#endif
+
     public static readonly RngSpot[] Devil = {
         new RngSpot(
             DevilPhase1PatternStart, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
@@ -593,6 +704,16 @@ internal static class RngSpots {
             mode => DevilStringOptions(mode, LevelProperties.Devil.States.Main, state => state.pitchforkSixFlameRing.angleOffset),
             null
         ),
+        new RngSpot(
+            DevilPhase1ImpSide, "Phase 1", "Imp Starting Side", RngShape.Choice, false, false,
+            mode => Fixed("Left", "Right"),
+            "Which side the first imp peeks out from; the imps then strictly alternate sides for the rest of phase 1."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DevilPhase1ImpPeek, "Phase 1", "Imp Peek Animation", RngShape.Choice, false, false,
+            mode => Fixed("Jump A", "Jump B", "Jump C", "Run A", "Run B", "Run C", "Jump (plain)"),
+            "Every imp rolls its peek animation independently; the variations change the peek's timing, not just its looks."
+        ) { PerEvent = true },
 
         new RngSpot(
             DevilPhase2PatternStart, "Phase 2", "Overall Pattern", RngShape.StartPool, true, true,
@@ -1175,6 +1296,358 @@ internal static class RngSpots {
         ) { PerEvent = true }
     };
 
+    public static readonly RngSpot[] Pirate = {
+        new RngSpot(
+            PiratePhase2Overall, "Phase 2", "Overall Pattern", RngShape.Choice, true, false,
+            mode => PirateListOptions(mode, 1),
+            "The fight picks one of two attack orders once and then walks it; the pick below chooses which attack comes first inside it."
+        ) { CompoundWith = PiratePhase2OverallStart, Badge = RngBadgeKind.Order, Available = mode => mode != Level.Mode.Easy,
+            CompoundStartOptions = (mode, listIndex) => PirateListStartOptions(mode, 1, listIndex),
+            CompoundPrimaryLabel = "Attack order", CompoundSecondaryLabel = "First attack" },
+        new RngSpot(
+            PiratePhase2OverallStart, "Phase 2", "Overall Start", RngShape.Choice, true, false,
+            mode => new RngOption[0],
+            null
+        ) { CompoundSecondary = true, Available = mode => mode != Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase3Overall, "Phase 3", "Overall Pattern", RngShape.Choice, true, false,
+            mode => PirateListOptions(mode, 2),
+            "The fight picks one of two attack orders once and then walks it; the pick below chooses which attack comes first inside it."
+        ) { CompoundWith = PiratePhase3OverallStart, Badge = RngBadgeKind.Order, Available = mode => mode != Level.Mode.Easy,
+            CompoundStartOptions = (mode, listIndex) => PirateListStartOptions(mode, 2, listIndex),
+            CompoundPrimaryLabel = "Attack order", CompoundSecondaryLabel = "First attack" },
+        new RngSpot(
+            PiratePhase3OverallStart, "Phase 3", "Overall Start", RngShape.Choice, true, false,
+            mode => new RngOption[0],
+            null
+        ) { CompoundSecondary = true, Available = mode => mode != Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase4Overall, "Phase 4", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => PirateCycleOptions(mode, 3),
+            "Which attack this short phase's fixed cycle begins with."
+        ) { Available = mode => mode == Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase7Overall, "Phase 7", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => PirateCycleOptions(mode, 6),
+            "Which attack this long phase's fixed cycle begins with."
+        ) { Available = mode => mode == Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase1Gun, "Phase 1", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 0),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack (the numbers are how many shots per burst)."
+        ) { PerEvent = true, Available = mode => mode != Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase2Gun, "Phase 2", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 1),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack."
+        ) { PerEvent = true, Available = mode => mode != Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase3Gun, "Phase 3", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 2),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack."
+        ) { PerEvent = true },
+        new RngSpot(
+            PiratePhase4Gun, "Phase 4", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 3),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack."
+        ) { PerEvent = true },
+        new RngSpot(
+            PiratePhase5Gun, "Phase 5", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 4),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack."
+        ) { PerEvent = true, Available = mode => mode == Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase6Gun, "Phase 6", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 5),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack."
+        ) { PerEvent = true, Available = mode => mode == Level.Mode.Easy },
+        new RngSpot(
+            PiratePhase7Gun, "Phase 7", "Gun Pattern", RngShape.Choice, true, false,
+            mode => PirateGunOptions(mode, 6),
+            "The gun's volley pattern for one Peashot attack, re-rolled per attack."
+        ) { PerEvent = true, Available = mode => mode == Level.Mode.Easy },
+        new RngSpot(
+            PirateDogfishDelay, "Dogfish", "Fish Delay", RngShape.Float, true,
+            mode => PirateDogfishRange(mode),
+            "The gap between two dogfish of one attack, re-rolled per fish."
+        ) { PerEvent = true }
+    };
+
+    public static readonly RngSpot[] FlyingMermaid = {
+        new RngSpot(
+            MermaidMainPattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => MermaidCycleOptions(mode, 0),
+            "Which attack Cala's fixed cycle begins with; it then repeats the cycle in order."
+        ),
+        new RngSpot(
+            MermaidGenericPattern, "Phase 2", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => MermaidCycleOptions(mode, 1),
+            "Which attack the mid-fight state's fixed cycle begins with."
+        ) { Available = mode => mode == Level.Mode.Easy },
+        new RngSpot(
+            MermaidFishType, "Phase 1", "Fish Type", RngShape.StartPool, true, true,
+            mode => Fixed("Spreadshot", "Homer"),
+            "The fight carries exactly two fish (a spreadshot and a homer) in a shuffled order; this picks which one appears first."
+        ),
+        new RngSpot(
+            MermaidSummonOrder, "Phase 1", "Summon Order", RngShape.Choice, true, false,
+            mode => MermaidSummonOrderOptions(),
+            "The fight shuffles the three summons once and then walks the order; the pick below chooses which summon comes first."
+        ) { CompoundWith = MermaidSummonStart, Badge = RngBadgeKind.Order,
+            CompoundStartOptions = (mode, orderIndex) => MermaidSummonStartOptions(),
+            CompoundPrimaryLabel = "Summon order", CompoundSecondaryLabel = "First summon" },
+        new RngSpot(
+            MermaidSummonStart, "Phase 1", "Summon Start", RngShape.Choice, true, false,
+            mode => new RngOption[0],
+            null
+        ) { CompoundSecondary = true },
+#if !v1_0
+        new RngSpot(
+            MermaidSpreadPink, "Phase 1", "Spreadshot Parry Pattern", RngShape.StartPool, true, false,
+            mode => MermaidPinkOptions(mode),
+            "The spreadshot fish walks a fixed sequence of regular and parryable shots; this picks where the sequence begins."
+        ),
+#endif
+        new RngSpot(
+            MermaidPufferfishPattern, "Phase 1", "Pufferfish Pattern", RngShape.Choice, true, false,
+            mode => MermaidStringListOptions(mode, state => state.pufferfish.spawnString),
+            "The spawn row for one pufferfish summon attack, re-rolled per attack (the numbers are the spawn x positions)."
+        ) { PerEvent = true },
+        new RngSpot(
+            MermaidPufferfishParry, "Phase 1", "Pufferfish Parry Spacing", RngShape.Choice, true, false,
+            mode => MermaidRangeOptions(mode, state => state.pufferfish.pinkPufferSpawnRange),
+            "How many pufferfish spawn before a pink (parryable) one, re-rolled per pink cycle."
+        ) { PerEvent = true },
+        new RngSpot(
+            MermaidPillarStart, "Phase 3", "Pillar Positions", RngShape.StartPool, true, false,
+            mode => MermaidStringListOptions(mode, state => state.coral.yellowDotPosString),
+            "The final phase walks a fixed set of pillar height rows; this picks where the walk begins."
+        )
+    };
+
+    public static readonly RngSpot[] Train = {
+        new RngSpot(
+            TrainPumpkinSide, "Main", "Pumpkin Side", RngShape.Choice, true, false,
+            mode => Fixed("Left", "Right"),
+            "Which side the first pumpkin drops from; the pumpkins then strictly alternate sides for the whole fight."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            TrainStartingGhoul, "Lollipop Ghoul", "Starting Ghoul", RngShape.Choice, true, false,
+            mode => Fixed("Left", "Right"),
+            "Which lollipop ghoul pops out first; the two then take turns for the rest of the phase."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true }
+    };
+
+    public static readonly RngSpot[] DicePalace = {
+        new RngSpot(
+            DiceHeart1, "Board", "Heart Position 1", RngShape.Choice, true, false,
+            mode => Numbered(1, 3),
+            "Where the first heart sits on the top row of the board; re-rolled whenever the board resets."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DiceHeart2, "Board", "Heart Position 2", RngShape.Choice, true, false,
+            mode => Numbered(4, 3),
+            "Where the second heart sits on the middle row of the board; re-rolled whenever the board resets."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DiceHeart3, "Board", "Heart Position 3", RngShape.Choice, true, false,
+            mode => Numbered(7, 3),
+            "Where the third heart sits on the bottom row of the board; re-rolled whenever the board resets."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DiceCigarSpit, "Mr. Wheezy", "Spit Attack Count", RngShape.StartPool, true, false,
+            mode => DiceStringSplitOptions(mode, state => state.spiralSmoke.attackCount),
+            "How many shots Mr. Wheezy's first spit lasts; he then walks the count cycle with every further spit."
+        ) { Available = mode => mode != Level.Mode.Easy },
+        new RngSpot(
+            DiceChipsPattern, "Chips Bettigan", "Attack Pattern", RngShape.StartPool, true, false,
+            mode => DiceChipsOptions(mode),
+            "The chip attack order Chips starts on (each entry is the chip positions of one volley); he then walks the rows in order."
+        ),
+        new RngSpot(
+            DiceRabbitPattern, "Hopus Pocus", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => DiceRabbitCycleOptions(mode),
+            "Which attack Hopus Pocus starts his fixed cycle with; it then repeats the cycle in order."
+        ),
+        new RngSpot(
+            DiceRabbitParrySide, "Hopus Pocus", "Parry Side", RngShape.Choice, true, false,
+            mode => Fixed("Top", "Bottom"),
+            "Which side the magic parry orbs come from for this difficulty."
+        ),
+        new RngSpot(
+            DiceRouletteOverall, "Pirouletta", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => DiceRouletteCycleOptions(mode),
+            "Whether the roulette's first round is a twirl or a marble drop; the round types then follow the cycle in order."
+        ),
+        new RngSpot(
+            DiceRouletteTwirl, "Pirouletta", "Twirl Amount", RngShape.Choice, true, false,
+            mode => Fixed("4", "5"),
+            "How many crossings one twirl lasts, re-rolled per twirl. Simple and Expert always twirl 5 times."
+        ) { PerEvent = true, Available = mode => mode == Level.Mode.Normal },
+        new RngSpot(
+            DiceMemoryCardSet, "Mr. Chimes", "Card Sequence", RngShape.Choice, true, false,
+            mode => DiceMemoryRows(mode, state => state.flippyCard.patternOrder),
+            "The card layout used for the whole matching game, picked once per fight (1 = Cuphead/Chips, 2 = Flowers/Shield, 3 = Spindle/Mugman)."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DiceMemoryAngle, "Mr. Chimes", "Angle", RngShape.Choice, true, false,
+            mode => DiceMemoryFirstRow(mode, state => state.stuffedToy.angleString),
+            "The stuffed toy's starting bounce angle; the exact value follows whichever angle row the fight rolls."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DiceMemoryMaxCount, "Mr. Chimes", "Bounce Count", RngShape.Choice, true, false,
+            mode => DiceMemoryFirstRow(mode, state => state.stuffedToy.bounceCount),
+            "How many bounces the toy makes before re-aiming, starting from the first bounce."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            DiceMemoryAngleAdd, "Mr. Chimes", "Angle Addition", RngShape.Choice, true, false,
+            mode => DiceMemoryFirstRow(mode, state => state.stuffedToy.angleAdditionString),
+            "The angle adjustment applied when the toy re-aims after each bounce."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true, Available = mode => mode == Level.Mode.Hard }
+    };
+
+#if v1_3
+    public static readonly RngSpot[] OldMan = {
+        new RngSpot(
+            OldManMainPattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => OldManCycleOptions(mode, 0),
+            "Which attack Glumstone's fixed cycle begins with; it then repeats the cycle in order."
+        ),
+        new RngSpot(
+            OldManPlatformRemoval, "Phase 2", "Platform Removal Order", RngShape.StartPool, true, false,
+            mode => OldManStringListOptions(mode, state => state.platforms.removeOrder),
+            "One of the game's platform removal orders, picked once per phase; the listed platforms fall one by one as the fight goes on."
+        ),
+        new RngSpot(
+            OldManPuppetLeft, "Phase 2", "Left Puppet Position", RngShape.StartPool, true, true,
+            mode => OldManFlattenedOptions(mode, state => state.hands.leftHandPosString),
+            "Where the left sock puppet's ball bounces first; it then walks the flattened position cycle in order."
+        ),
+        new RngSpot(
+            OldManPuppetRight, "Phase 2", "Right Puppet Position", RngShape.StartPool, true, true,
+            mode => OldManFlattenedOptions(mode, state => state.hands.rightHandPosString),
+            "Where the right sock puppet's ball bounces first; it then walks the flattened position cycle in order."
+        )
+    };
+
+    public static readonly RngSpot[] SnowCult = {
+        new RngSpot(
+            SnowPhase1Pattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => SnowCycleOptions(mode, 0),
+            "Which attack Mortimer's fixed cycle begins with; the fight always opens on a Cones attack, so the other rows can never be first."
+        ) { Badge = RngBadgeKind.Restricted },
+        new RngSpot(
+            SnowPhase1Position, "Phase 1", "Attack Position", RngShape.StartPool, true, true,
+            mode => SnowFlattenedOptions(mode, state => state.quadShot.attackLocationString),
+            "Where the first cone shot aims (the flattened position in the game's location cycle); later shots follow the cycle in order."
+        ),
+        new RngSpot(
+            SnowPhase2Pattern, "Phase 2", "Yeti Pattern", RngShape.StartPool, true, false,
+            mode => SnowYetiOptions(mode),
+            "Which attack the yeti starts its fixed cycle with."
+        ),
+        new RngSpot(
+            SnowPhase3Pattern, "Phase 3", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => SnowCycleOptions(mode, 2),
+            "Which attack Jack Frost's fixed cycle begins with."
+        )
+    };
+
+    public static readonly RngSpot[] Airplane = {
+        new RngSpot(
+            AirAttackDelay, "Phase 1", "Attack Delay", RngShape.Float, true,
+            mode => AirDelayRange(mode),
+            "The gap between the bulldog plane's attacks, re-rolled per attack."
+        ) { PerEvent = true },
+        new RngSpot(
+            AirAttackType, "Phase 1", "Attack Type", RngShape.StartPool, true, true,
+            mode => AirAttackTypeOptions(mode),
+            "The flattened attack type the plane's fixed cycle begins with; it then walks the cycle in order."
+        ),
+        new RngSpot(
+            AirParachuteSide, "Phase 1", "Parachute Side", RngShape.StartPool, true, true,
+            mode => AirSideOptions(mode),
+            "Which side the first parachute trooper drops on; the troopers then walk the side cycle in order."
+        ),
+        new RngSpot(
+            AirParachutePink, "Phase 1", "Parachute Parry Pattern", RngShape.StartPool, true, true,
+            mode => AirPinkOptions(mode),
+            "Where in the fixed regular/parryable sequence the parachute troopers' shots begin."
+        ),
+        new RngSpot(
+            AirTerrierRotation, "Phase 2", "Terrier Rotation", RngShape.Choice, true, false,
+            mode => Fixed("Clockwise", "Counterclockwise"),
+            "The direction the terrier plane rotates, decided once when phase 2 starts."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            AirTurretPattern, "Phase 3", "Turret Pattern", RngShape.StartPool, true, false,
+            mode => AirStringListOptions(mode, state => state.turrets.positionString),
+            "The laser position row the turret starts on; later laser rounds walk the rows in order."
+        )
+    };
+
+    public static readonly RngSpot[] RumRunners = {
+        new RngSpot(
+            RumSpiderFirstAction, "Phase 1", "Spider First Action", RngShape.Choice, true, false,
+            mode => Fixed("None", "Mine"),
+            "What the spider does on its very first pass, decided once when the phase starts."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            RumSpiderPosition, "Phase 1", "Spider Position", RngShape.StartPool, true, true,
+            mode => RumFlattenedOptions(mode, state => state.spider.spiderPositionString),
+            "The flattened entry the spider's position cycle begins on; later passes follow the cycle in order."
+        ),
+        new RngSpot(
+            RumSpiderAction, "Phase 1", "Spider Action", RngShape.StartPool, true, true,
+            mode => RumActionOptions(mode, state => state.spider.spiderActionString),
+            "The flattened action (B = bouncing beetle, G = grubs, M = mine) the spider's action cycle begins on."
+        ),
+        new RngSpot(
+            RumSpiderActionPosition, "Phase 1", "Spider Action Position", RngShape.StartPool, true, true,
+            mode => RumFlattenedStringOptions(mode, state => state.spider.spiderActionPositionString),
+            "The flattened entry the summon position cycle begins on; later summons follow the cycle in order."
+        ),
+        new RngSpot(
+            RumMinePlacement, "Phase 1", "Mine Placement", RngShape.StartPool, true, false,
+            mode => RumFlattenedOptions(mode, state => state.mine.minePlacementString),
+            "The flattened entry the mine placement cycle begins on; later mines follow the cycle in order."
+        ),
+        new RngSpot(
+            RumSnoutPosition, "Phase 3", "Snout Position", RngShape.StartPool, true, true,
+            mode => RumFlattenedOptions(mode, state => state.anteaterSnout.snoutPosString),
+            "The flattened entry the snout position cycle begins on."
+        ),
+        new RngSpot(
+            RumSnoutAction, "Phase 3", "Snout Action", RngShape.StartPool, true, false,
+            mode => RumStringListOptions(mode, state => state.anteaterSnout.snoutActionArray),
+            "The action row the anteater's snout starts on; later snout attacks walk the rows in order."
+        )
+    };
+
+    public static readonly RngSpot[] Saltbaker = {
+        new RngSpot(
+            SaltTablePattern, "Phase 1", "Table Pattern", RngShape.Choice, true, false,
+            mode => Fixed("With Cubes", "Without Cubes"),
+            "Whether the phase 1 table carries sugarcube platforms, decided once when the fight starts."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            SaltMainPattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => SaltCycleOptions(mode, 0),
+            "Which attack the baker's fixed cycle begins with; the game never consumes a Strawberry entry, so those rows can never be first."
+        ) { Badge = RngBadgeKind.Restricted },
+        new RngSpot(
+            SaltSugarParry, "Phase 1", "Sugarcube Parry Pattern", RngShape.StartPool, true, true,
+            mode => SaltPinkOptions(mode),
+            "Where in the fixed regular/parryable sequence the sugarcubes' shots begin."
+        ),
+        new RngSpot(
+            SaltSawSide, "Phase 3", "Saw Side", RngShape.Choice, true, false,
+            mode => Fixed("Left", "Right"),
+            "Which side the first cutter saw enters from, decided once when the phase starts."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true }
+    };
+#endif
+
     /// <summary>Every catalog spot, in page order.</summary>
     public static readonly RngSpot[] All = BuildAll();
 
@@ -1197,6 +1670,17 @@ internal static class RngSpots {
         all.AddRange(Robot);
         all.AddRange(SallyStagePlay);
         all.AddRange(Mouse);
+        all.AddRange(Pirate);
+        all.AddRange(FlyingMermaid);
+        all.AddRange(Train);
+        all.AddRange(DicePalace);
+#if v1_3
+        all.AddRange(OldMan);
+        all.AddRange(SnowCult);
+        all.AddRange(Airplane);
+        all.AddRange(RumRunners);
+        all.AddRange(Saltbaker);
+#endif
 
         // per-difficulty settings become one spot per difficulty, each with its own UI
         List<RngSpot> expanded = new List<RngSpot>();
@@ -1253,7 +1737,19 @@ internal static class RngSpots {
         { "Bee", "Rumor Honeybottoms" },
         { "Robot", "Dr. Kahl's Robot" },
         { "SallyStagePlay", "Sally Stage Play" },
-        { "Mouse", "Werner Werman" }
+        { "Mouse", "Werner Werman" },
+        { "Pirate", "Captain Brineybeard" },
+        { "FlyingMermaid", "Cala Maria" },
+        { "Train", "Phantom Express" },
+        { "DicePalace", "King Dice" }
+#if v1_3
+        ,
+        { "OldMan", "Glumstone The Giant" },
+        { "SnowCult", "Mortimer Freeze" },
+        { "Airplane", "The Howling Aces" },
+        { "RumRunners", "The Moonshine Mob" },
+        { "Saltbaker", "Chef Saltbaker" }
+#endif
     };
 
     public static string StageLabel(string stageId) {
@@ -3441,4 +3937,724 @@ internal static class RngSpots {
         }
         return NamedOptions(labels);
     }
+
+    // ------------------------------------------------------------------
+    // Remaining bosses. Everything reads the fight's own state data via
+    // LevelProperties.<X>.GetMode(), so labels and counts always match
+    // the version being played.
+    // ------------------------------------------------------------------
+
+    private static readonly Dictionary<string, object> GenericStatesCache = new Dictionary<string, object>(StringComparer.Ordinal);
+
+    /// <summary>One fight's state list for a difficulty (mirrors the Devil's StatesFor,
+    /// but generic so every remaining boss shares it).</summary>
+    private static T[] States<T>(Level.Mode mode, Type propertiesType) where T : class {
+        string cacheKey = propertiesType.Name + "@" + RngSpot.ModeKey(mode);
+        object cached;
+        if (GenericStatesCache.TryGetValue(cacheKey, out cached)) {
+            return cached as T[];
+        }
+        T[] states = new T[0];
+        try {
+            object properties = propertiesType.GetMethod("GetMode", BindingFlags.Public | BindingFlags.Static)
+                .Invoke(null, new object[] { mode });
+            object raw = FindField(propertiesType, "states").GetValue(properties);
+            if (raw is Array array) {
+                List<T> list = new List<T>();
+                foreach (object entry in array) {
+                    list.Add((T)entry);
+                }
+                states = list.ToArray();
+            }
+        } catch (Exception) {
+        }
+        GenericStatesCache[cacheKey] = states;
+        return states;
+    }
+
+    private static T State<T>(Level.Mode mode, Type propertiesType, int index) where T : class {
+        T[] states = States<T>(mode, propertiesType);
+        return index >= 0 && index < states.Length ? states[index] : null;
+    }
+
+    private static string Pretty(string[] names, int value) {
+        return value >= 0 && value < names.Length ? names[value] : "#" + value;
+    }
+
+    // Captain Brineybeard ------------------------------------------------
+
+    private static LevelProperties.Pirate.State PirateState(Level.Mode mode, int index) {
+        return State<LevelProperties.Pirate.State>(mode, typeof(LevelProperties.Pirate), index);
+    }
+
+    private static readonly string[] PirateNames = { "Peashot", "Shark", "Squid", "Dogfish", "Boat" };
+
+    private static string PrettyPirate(LevelProperties.Pirate.Pattern pattern) {
+        return Pretty(PirateNames, (int)pattern);
+    }
+
+    private static string JoinedPirate(LevelProperties.Pirate.Pattern[] list) {
+        string[] names = new string[list.Length];
+        for (int i = 0; i < list.Length; i++) {
+            names[i] = PrettyPirate(list[i]);
+        }
+        return string.Join(", ", names);
+    }
+
+    // The two attack orders the game's State constructor picks between for Brineybeard's
+    // phase 2 and 3, read from the game's own data (the roll happens inside the State
+    // constructor, so the losing order is not reachable through the state objects).
+    private static readonly Dictionary<string, LevelProperties.Pirate.Pattern[][]> PiratePhaseOrders = new Dictionary<string, LevelProperties.Pirate.Pattern[][]>(StringComparer.Ordinal) {
+        { "easy", null },
+        { "normal", new[] {
+            new[] { LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish },
+            new[] { LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish, LevelProperties.Pirate.Pattern.Peashot }
+        } },
+        { "hard", new[] {
+            new[] { LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish },
+            new[] { LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish, LevelProperties.Pirate.Pattern.Peashot }
+        } }
+    };
+
+    private static LevelProperties.Pirate.Pattern[][] PirateOrders(Level.Mode mode, int phaseIndex) {
+        string key = RngSpot.ModeKey(mode);
+        LevelProperties.Pirate.Pattern[][] orders;
+        return PiratePhaseOrders.TryGetValue(key, out orders) ? orders : null;
+    }
+
+    /// <summary>The phase's two attack orders for a difficulty (used by the runtime
+    /// compound pin, which swaps the state's readonly patterns field).</summary>
+    public static LevelProperties.Pirate.Pattern[][] PirateOrdersFor(Level.Mode mode) {
+        return PirateOrders(mode, 1);
+    }
+
+    private static RngOption[] PirateListOptions(Level.Mode mode, int phaseIndex) {
+        LevelProperties.Pirate.Pattern[][] orders = PirateOrders(mode, phaseIndex);
+        if (orders == null) {
+            return new RngOption[0];
+        }
+        RngOption[] options = new RngOption[orders.Length];
+        for (int i = 0; i < orders.Length; i++) {
+            options[i] = new RngOption(JoinedPirate(orders[i]), i);
+        }
+        return options;
+    }
+
+    private static RngOption[] PirateListStartOptions(Level.Mode mode, int phaseIndex, int listIndex) {
+        LevelProperties.Pirate.Pattern[][] orders = PirateOrders(mode, phaseIndex);
+        if (orders == null || listIndex < 0 || listIndex >= orders.Length) {
+            return new RngOption[0];
+        }
+        string[] labels = new string[orders[listIndex].Length];
+        for (int i = 0; i < labels.Length; i++) {
+            labels[i] = PrettyPirate(orders[listIndex][i]);
+        }
+        return NamedOptions(labels);
+    }
+
+    private static RngOption[] PirateCycleOptions(Level.Mode mode, int phaseIndex) {
+        try {
+            LevelProperties.Pirate.State state = PirateState(mode, phaseIndex);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[state.patterns.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = PrettyPirate(state.patterns[i]);
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] PirateGunOptions(Level.Mode mode, int phaseIndex) {
+        try {
+            LevelProperties.Pirate.State state = PirateState(mode, phaseIndex);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(state.peashot.patterns);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngFloatRange PirateDogfishRange(Level.Mode mode) {
+        try {
+            LevelProperties.Pirate.State state = PirateState(mode, mode == Level.Mode.Easy ? 2 : 1);
+            if (state != null) {
+                MinMax delay = state.dogFish.nextFishDelay;
+                return new RngFloatRange(delay.min, delay.max, 0.05f, (delay.min + delay.max) / 2f);
+            }
+        } catch (Exception) {
+        }
+        return new RngFloatRange(1.3f, 2f, 0.05f, 1.65f);
+    }
+
+    // Cala Maria ----------------------------------------------------------
+
+    private static LevelProperties.FlyingMermaid.State MermaidState(Level.Mode mode, int index) {
+        return State<LevelProperties.FlyingMermaid.State>(mode, typeof(LevelProperties.FlyingMermaid), index);
+    }
+
+    private static readonly string[] MermaidNames = { "Fish", "Summon", "Yell", "Eel", "Zap", "Bubble", "HeadBlast", "BubbleHeadBlast" };
+
+    private static string PrettyMermaid(LevelProperties.FlyingMermaid.Pattern pattern) {
+        return Pretty(MermaidNames, (int)pattern);
+    }
+
+    private static RngOption[] MermaidCycleOptions(Level.Mode mode, int stateIndex) {
+        try {
+            LevelProperties.FlyingMermaid.State state = MermaidState(mode, stateIndex);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[state.patterns.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = PrettyMermaid(state.patterns[i]);
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    /// <summary>The six possible summon orders the game's shuffle can produce.</summary>
+    private static RngOption[] MermaidSummonOrderOptions() {
+        string[] names = { "Seahorse", "Pufferfish", "Turtle" };
+        List<RngOption> options = new List<RngOption>();
+        for (int a = 0; a < 3; a++) {
+            for (int b = 0; b < 3; b++) {
+                if (b == a) {
+                    continue;
+                }
+                int c = 3 - a - b;
+                options.Add(new RngOption(names[a] + ", " + names[b] + ", " + names[c], options.Count));
+            }
+        }
+        return options.ToArray();
+    }
+
+    private static RngOption[] MermaidSummonStartOptions() {
+        return Fixed("Seahorse", "Pufferfish", "Turtle");
+    }
+
+    private static RngOption[] MermaidPinkOptions(Level.Mode mode) {
+        try {
+            LevelProperties.FlyingMermaid.State state = MermaidState(mode, 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+#if v1_2 || v1_3
+            string value = state.spreadshotFish.spreadshotPinkString;
+#else
+            // the 1.0~1.1 build group compiles against the 1.0 API, where the field does
+            // not exist yet - resolve it reflectively so 1.1 still gets the setting
+            FieldInfo pinkField = FindField(typeof(LevelProperties.FlyingMermaid.SpreadshotFish), "spreadshotPinkString");
+            string value = pinkField == null ? null : (string)pinkField.GetValue(state.spreadshotFish);
+#endif
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[value.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = value[i] == 'P' ? "Parry" : "Regular";
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] MermaidStringListOptions(Level.Mode mode, Func<LevelProperties.FlyingMermaid.State, string[]> pick) {
+        try {
+            LevelProperties.FlyingMermaid.State state = MermaidState(mode, 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(pick(state));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] MermaidRangeOptions(Level.Mode mode, Func<LevelProperties.FlyingMermaid.State, MinMax> pick) {
+        try {
+            LevelProperties.FlyingMermaid.State state = MermaidState(mode, 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            MinMax range = pick(state);
+            List<RngOption> options = new List<RngOption>();
+            for (int value = (int)range.min; value <= (int)range.max; value++) {
+                options.Add(new RngOption(value.ToString(), options.Count));
+            }
+            return options.ToArray();
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    // King Dice ------------------------------------------------------------
+
+    private static LevelProperties.DicePalaceRabbit.State DiceState(Level.Mode mode) {
+        return State<LevelProperties.DicePalaceRabbit.State>(mode, typeof(LevelProperties.DicePalaceRabbit), 0);
+    }
+
+    private static RngOption[] DiceRabbitCycleOptions(Level.Mode mode) {
+        try {
+            LevelProperties.DicePalaceRabbit.State state = DiceState(mode);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[state.patterns.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = state.patterns[i] == LevelProperties.DicePalaceRabbit.Pattern.MagicParry ? "Parry" : "Wand";
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static LevelProperties.DicePalaceRoulette.State RouletteState(Level.Mode mode) {
+        return State<LevelProperties.DicePalaceRoulette.State>(mode, typeof(LevelProperties.DicePalaceRoulette), 0);
+    }
+
+    private static RngOption[] DiceRouletteCycleOptions(Level.Mode mode) {
+        try {
+            LevelProperties.DicePalaceRoulette.State state = RouletteState(mode);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[state.patterns.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = state.patterns[i] == LevelProperties.DicePalaceRoulette.Pattern.Twirl ? "Twirl" : "Marble";
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] DiceChipsOptions(Level.Mode mode) {
+        try {
+            LevelProperties.DicePalaceChips.State state = State<LevelProperties.DicePalaceChips.State>(mode, typeof(LevelProperties.DicePalaceChips), 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(state.chips.chipAttackString);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] DiceMemoryRows(Level.Mode mode, Func<LevelProperties.DicePalaceFlyingMemory.State, string[]> pick) {
+        try {
+            LevelProperties.DicePalaceFlyingMemory.State state = State<LevelProperties.DicePalaceFlyingMemory.State>(mode, typeof(LevelProperties.DicePalaceFlyingMemory), 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(pick(state));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] DiceStringSplitOptions(Level.Mode mode, Func<LevelProperties.DicePalaceCigar.State, string> pick) {
+        try {
+            LevelProperties.DicePalaceCigar.State state = State<LevelProperties.DicePalaceCigar.State>(mode, typeof(LevelProperties.DicePalaceCigar), 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string value = pick(state);
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            return NamedOptions(value.Split(new[] { ',' }));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] DiceMemoryFirstRow(Level.Mode mode, Func<LevelProperties.DicePalaceFlyingMemory.State, string[]> pick) {
+        try {
+            LevelProperties.DicePalaceFlyingMemory.State state = State<LevelProperties.DicePalaceFlyingMemory.State>(mode, typeof(LevelProperties.DicePalaceFlyingMemory), 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string[] rows = pick(state);
+            if (rows == null || rows.Length == 0) {
+                return new RngOption[0];
+            }
+            return NamedOptions(rows[0].Split(new[] { ',' }));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+#if v1_3
+    // Glumstone The Giant -------------------------------------------------
+
+    private static LevelProperties.OldMan.State OldManState(Level.Mode mode, int index) {
+        return State<LevelProperties.OldMan.State>(mode, typeof(LevelProperties.OldMan), index);
+    }
+
+    private static readonly string[] OldManNames = { "Camel", "Spit", "Duck" };
+
+    private static string PrettyOldMan(LevelProperties.OldMan.Pattern pattern) {
+        return Pretty(OldManNames, (int)pattern);
+    }
+
+    private static RngOption[] OldManCycleOptions(Level.Mode mode, int stateIndex) {
+        try {
+            LevelProperties.OldMan.State state = OldManState(mode, stateIndex);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[state.patterns.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = PrettyOldMan(state.patterns[i]);
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] OldManStringListOptions(Level.Mode mode, Func<LevelProperties.OldMan.State, string[]> pick) {
+        try {
+            LevelProperties.OldMan.State state = OldManState(mode, 1);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(pick(state));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] OldManFlattenedOptions(Level.Mode mode, Func<LevelProperties.OldMan.State, string[]> pick) {
+        try {
+            LevelProperties.OldMan.State state = OldManState(mode, 1);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(FlattenedEntries(pick(state)));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    /// <summary>Flattens the game's main/sub PatternString data into one ordered entry
+    /// list (the row order, then the entries inside each row).</summary>
+    private static string[] FlattenedEntries(string[] rows) {
+        List<string> entries = new List<string>();
+        foreach (string row in rows) {
+            foreach (string part in row.Split(new[] { ',' })) {
+                entries.Add(part.Trim());
+            }
+        }
+        return entries.ToArray();
+    }
+
+    // Mortimer Freeze -------------------------------------------------------
+
+    private static LevelProperties.SnowCult.State SnowState(Level.Mode mode, int index) {
+        return State<LevelProperties.SnowCult.State>(mode, typeof(LevelProperties.SnowCult), index);
+    }
+
+    private static readonly string[] SnowNames = { "Cones", "Whale", "Cards" };
+
+    private static string PrettySnow(LevelProperties.SnowCult.Pattern pattern) {
+        return Pretty(SnowNames, (int)pattern);
+    }
+
+    private static RngOption[] SnowCycleOptions(Level.Mode mode, int stateIndex) {
+        try {
+            LevelProperties.SnowCult.State state = SnowState(mode, stateIndex);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            RngOption[] options = new RngOption[state.patterns.Length];
+            for (int i = 0; i < options.Length; i++) {
+                bool selectable = state.patterns[i] == LevelProperties.SnowCult.Pattern.Quad;
+                options[i] = new RngOption(PrettySnow(state.patterns[i]), i, selectable);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] SnowFlattenedOptions(Level.Mode mode, Func<LevelProperties.SnowCult.State, string[]> pick) {
+        try {
+            LevelProperties.SnowCult.State state = SnowState(mode, 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(FlattenedEntries(pick(state)));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] SnowYetiOptions(Level.Mode mode) {
+        try {
+            LevelProperties.SnowCult.State state = SnowState(mode, 1);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string value = state.yeti.yetiPatternString;
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[value.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                switch (value[i]) {
+                    case 'S':
+                        labels[i] = "Slam";
+                        break;
+                    case 'J':
+                        labels[i] = "Jump";
+                        break;
+                    case 'L':
+                        labels[i] = "Roll";
+                        break;
+                    case 'P':
+                        labels[i] = "Fridge";
+                        break;
+                    default:
+                        labels[i] = value[i].ToString();
+                        break;
+                }
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    // The Howling Aces ------------------------------------------------------
+
+    private static LevelProperties.Airplane.State AirState(Level.Mode mode) {
+        return State<LevelProperties.Airplane.State>(mode, typeof(LevelProperties.Airplane), 0);
+    }
+
+    private static RngFloatRange AirDelayRange(Level.Mode mode) {
+        try {
+            LevelProperties.Airplane.State state = AirState(mode);
+            if (state != null) {
+                MinMax range = state.main.attackDelayRange;
+                return new RngFloatRange(range.min, range.max, 0.05f, (range.min + range.max) / 2f);
+            }
+        } catch (Exception) {
+        }
+        return new RngFloatRange(2f, 3.5f, 0.05f, 2.75f);
+    }
+
+    /// <summary>Letter labels for one of the plane's single-string cycles. The letters
+    /// are looked up in a two-entry map (letter -> label) so each cycle names its own
+    /// family (attack types, sides, regular/parry timing).</summary>
+    private static RngOption[] AirLetterOptions(Level.Mode mode, string value, string firstLetter, string firstLabel, string secondLetter, string secondLabel) {
+        try {
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            string[] parts = value.Split(new[] { ',' });
+            string[] labels = new string[parts.Length];
+            for (int i = 0; i < parts.Length; i++) {
+                string letter = parts[i].Trim();
+                labels[i] = letter == firstLetter ? firstLabel
+                    : letter == secondLetter ? secondLabel
+                    : letter;
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] AirAttackTypeOptions(Level.Mode mode) {
+        LevelProperties.Airplane.State state = AirState(mode);
+        return state == null ? new RngOption[0]
+            : AirLetterOptions(mode, state.main.attackType, "P", "Parachute", "T", "Cat");
+    }
+
+    private static RngOption[] AirSideOptions(Level.Mode mode) {
+        LevelProperties.Airplane.State state = AirState(mode);
+        return state == null ? new RngOption[0]
+            : AirLetterOptions(mode, state.parachute.sideString, "L", "Left", "R", "Right");
+    }
+
+    private static RngOption[] AirPinkOptions(Level.Mode mode) {
+        try {
+            LevelProperties.Airplane.State state = AirState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[FlattenedEntries(state.parachute.pinkString).Length];
+            string[] entries = FlattenedEntries(state.parachute.pinkString);
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = entries[i] == "P" ? "Parry" : "Regular";
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] AirStringListOptions(Level.Mode mode, Func<LevelProperties.Airplane.State, string[]> pick) {
+        try {
+            LevelProperties.Airplane.State state = AirState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(pick(state));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    // The Moonshine Mob ------------------------------------------------------
+
+    private static LevelProperties.RumRunners.State RumState(Level.Mode mode) {
+        return State<LevelProperties.RumRunners.State>(mode, typeof(LevelProperties.RumRunners), 0);
+    }
+
+    private static RngOption[] RumFlattenedOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string[]> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(FlattenedEntries(pick(state)));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] RumFlattenedStringOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string value = pick(state);
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            return NamedOptions(value.Split(new[] { ',' }));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] RumActionOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string[]> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string[] entries = FlattenedEntries(pick(state));
+            string[] labels = new string[entries.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                switch (entries[i]) {
+                    case "B":
+                        labels[i] = "Bouncing";
+                        break;
+                    case "G":
+                        labels[i] = "Grubs";
+                        break;
+                    case "M":
+                        labels[i] = "Mine";
+                        break;
+                    case "N":
+                        labels[i] = "None";
+                        break;
+                    default:
+                        labels[i] = entries[i];
+                        break;
+                }
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] RumFloatOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string[]> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(FlattenedEntries(pick(state)));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] RumStringListOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string[]> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            return NamedOptions(pick(state));
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    // Chef Saltbaker ----------------------------------------------------------
+
+    private static LevelProperties.Saltbaker.State SaltState(Level.Mode mode, int index) {
+        return State<LevelProperties.Saltbaker.State>(mode, typeof(LevelProperties.Saltbaker), index);
+    }
+
+    private static readonly string[] SaltNames = { "Dough", "Limes", "Strawberries", "Sugarcubes" };
+
+    private static string PrettySalt(LevelProperties.Saltbaker.Pattern pattern) {
+        return Pretty(SaltNames, (int)pattern);
+    }
+
+    private static RngOption[] SaltCycleOptions(Level.Mode mode, int stateIndex) {
+        try {
+            LevelProperties.Saltbaker.State state = SaltState(mode, stateIndex);
+            if (state == null || state.patterns == null || state.patterns.Length < 2) {
+                return new RngOption[0];
+            }
+            RngOption[] options = new RngOption[state.patterns.Length];
+            for (int i = 0; i < options.Length; i++) {
+                bool selectable = state.patterns[i] != LevelProperties.Saltbaker.Pattern.Strawberries;
+                options[i] = new RngOption(PrettySalt(state.patterns[i]), i, selectable);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] SaltPinkOptions(Level.Mode mode) {
+        try {
+            LevelProperties.Saltbaker.State state = SaltState(mode, 0);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string value = state.sugarcubes.parryString;
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            string[] labels = new string[value.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                labels[i] = value[i] == 'P' ? "Parry" : "Regular";
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+#endif
 }

@@ -291,4 +291,49 @@ internal class DevilPatternSelector : PluginComponent {
         }
         __instance.pinkStringIndex = RngState.Index(RngSpots.DevilPhase3SkullType, Mode, __instance.pinkStringIndex, pinkString.Length, false);
     }
+
+    // ---------- Phase 1 imps ----------
+
+    // Every imp rolls its peek style and animation variation when it spawns. The method
+    // is replaced wholesale (identical across versions) so both rolls can be resolved
+    // without IL surgery; the roll is passed through RngState so vanilla is untouched.
+    [HarmonyPatch(typeof(DevilLevelDemon), nameof(DevilLevelDemon.Create))]
+    [HarmonyPrefix]
+    public static bool ImpCreateManipulator(DevilLevelDemon __instance, ref DevilLevelDemon __result,
+        Vector2 position, float direction, float speed, float hp, DevilLevelSittingDevil parent) {
+        DevilLevelDemon demon = __instance.InstantiatePrefab<DevilLevelDemon>();
+        demon.transform.position = position;
+        demon.frontDirection = direction;
+        demon.speed = speed;
+        demon.hp = hp;
+        demon.parent = parent;
+        demon.transform.localScale = new Vector3(direction * 0.9f, 0.9f, 0.9f);
+        demon.sprite.color = __instance.backgroundTint;
+        // 0-2 = jump with variation A/B/C, 3-5 = run with variation A/B/C, 6 = plain jump.
+        int style = RngState.Index(RngSpots.DevilPhase1ImpPeek, Mode, UnityEngine.Random.Range(0, 7), 7, false);
+        if (style <= 2) {
+            demon.animator.SetFloat(DevilLevelDemon.PeekVariationParameterName, style * 0.5f);
+            demon.animator.SetTrigger(DevilLevelDemon.JumpOutParameterName);
+        } else if (style <= 5) {
+            demon.animator.SetFloat(DevilLevelDemon.PeekVariationParameterName, (style - 3) * 0.5f);
+            demon.animator.SetTrigger(DevilLevelDemon.RunOutParameterName);
+        } else {
+            demon.animator.Play(DevilLevelDemon.JumpOutStateName);
+        }
+        __result = demon;
+        return false;
+    }
+
+    // The imps strictly alternate peek sides from one rolled starting side, decided once
+    // per fight when the demon spawner starts.
+    [HarmonyPatch(typeof(DevilLevelSittingDevil), "demon_cr", MethodType.Enumerator)]
+    [HarmonyILManipulator]
+    public static void ImpSideManipulator(ILContext il) {
+        ILCursor cursor = new(il);
+        if (cursor.TryGotoNext(MoveType.After,
+                i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("Rand::Bool") == true)) {
+            cursor.EmitDelegate<Func<bool, bool>>(fromLeft => RngState.Index(
+                RngSpots.DevilPhase1ImpSide, Mode, fromLeft ? 0 : 1, 2, false) == 0);
+        }
+    }
 }

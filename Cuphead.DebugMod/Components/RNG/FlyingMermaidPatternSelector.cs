@@ -1,88 +1,170 @@
-﻿using HarmonyLib;
-using static BepInEx.CupheadDebugMod.Config.Settings;
-using static BepInEx.CupheadDebugMod.Config.SettingsEnums;
+using System;
+using System.Collections;
+using System.Reflection;
+using BepInEx.CupheadDebugMod.Rng;
+using HarmonyLib;
+using MonoMod.Cil;
+using OpCodes = Mono.Cecil.Cil.OpCodes;
 
 namespace BepInEx.CupheadDebugMod.Components.RNG;
 
+// All values come from RngState, which passes vanilla results through untouched and only
+// resolves configured spots (see Rng/RngSpots.cs for the catalog).
 [HarmonyPatch]
-internal class FlyingMermaidPatternSelector : PluginComponent {
+public class FlyingMermaidPatternSelector : PluginComponent {
 
-    // Sets the leading attack. Subsequent attacks work as normal.
-    [HarmonyPatch(typeof(FlyingMermaidLevel), nameof(FlyingMermaidLevel.Start))]
-    [HarmonyPrefix]
+    private static Level.Mode Mode => Level.ScoringData.difficulty;
 
-    // this applies to all difficulties
-    public static void PhaseOneFirstPatternManipulator(ref FlyingMermaidLevel __instance) {
-        if (Level.ScoringData.difficulty == Level.Mode.Easy) {
-            if (FlyingMermaidPhaseOneFirstPatternEasy.Value != FlyingMermaidPhaseOneFirstPatternsEasy.Random) {
-                __instance.properties.CurrentState.patternIndex = Utility.GetUserPattern<FlyingMermaidPhaseOneFirstPatternsEasy>((int) FlyingMermaidPhaseOneFirstPatternEasy.Value);
-            }
-        } else {
-            if (FlyingMermaidPhaseOnePatternNormalHard.Value != FlyingMermaidPhaseOnePatternsNormalHard.Random) {
-                // little trick i'm doing behind the scenes here
-                // normal and hard mode don't QUITE have the same patterns list. their lists are ordered the same in the end, but the starting point is different
-                // to avoid creating a different setting for them (which would be redundant), i am accepting the same one as input for both normal and hard...
-                // ...and just handling some logic here to make it work
-                int userPattern = (int) FlyingMermaidPhaseOnePatternNormalHard.Value;
-                if (Level.ScoringData.difficulty == Level.Mode.Hard) {
-                    if (FlyingMermaidPhaseOnePatternNormalHard.Value < FlyingMermaidPhaseOnePatternsNormalHard.Fish)
-                        userPattern = userPattern + 2;
-                    else
-                        userPattern = userPattern - 2;
-                }
-                __instance.properties.CurrentState.patternIndex = Utility.GetUserPattern<FlyingMermaidPhaseOnePatternsNormalHard>(userPattern);
-            }
+    private static readonly FieldInfo FishPatternField = typeof(FlyingMermaidLevelMermaid).GetField(
+        "fishPattern", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo FishIndexField = typeof(FlyingMermaidLevelMermaid).GetField(
+        "fishIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo SummonPatternField = typeof(FlyingMermaidLevelMermaid).GetField(
+        "summonPattern", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo SummonIndexField = typeof(FlyingMermaidLevelMermaid).GetField(
+        "summonIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo SpreadPinkIndexField = typeof(FlyingMermaidLevelMermaid).GetField(
+        "spreadFishPinkIndex", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    // The fight carries exactly one spreadshot and one homer fish in a shuffled order;
+    // pinning replaces the array with a fixed one so the start index always maps to the
+    // same fish.
+    private static readonly FlyingMermaidLevelMermaid.FishPossibility[] FixedFish =
+        { FlyingMermaidLevelMermaid.FishPossibility.Spreadshot, FlyingMermaidLevelMermaid.FishPossibility.Homer };
+
+    [HarmonyPatch(typeof(FlyingMermaidLevel), nameof(FlyingMermaidLevel.PartialInit))]
+    [HarmonyPostfix]
+    public static void PhasePatternManipulator(FlyingMermaidLevel __instance) {
+        LevelProperties.FlyingMermaid.State[] states = (LevelProperties.FlyingMermaid.State[])RngSpots.FindField(
+            typeof(LevelProperties.FlyingMermaid), "states").GetValue(__instance.properties);
+        if (states == null || states.Length < 1) {
+            return;
         }
-
-    }
-
-    // this applies specifically for easy mode's second generic phase
-    [HarmonyPatch(typeof(FlyingMermaidLevel), nameof(FlyingMermaidLevel.OnStateChanged))]
-    [HarmonyPrefix]
-    public static void PhaseOneSecondPatternManipulatorEasy(ref FlyingMermaidLevel __instance) {
-        if (Level.ScoringData.difficulty == Level.Mode.Easy) {
-            if (IsWithinPhase(0.75f, 0.35f, __instance)) {
-                if (FlyingMermaidPhaseOneSecondPatternEasy.Value != FlyingMermaidPhaseOneSecondPatternsEasy.Random) {
-                    __instance.properties.CurrentState.patternIndex = Utility.GetUserPattern<FlyingMermaidPhaseOneSecondPatternsEasy>((int) FlyingMermaidPhaseOneSecondPatternEasy.Value);
-                }
-            }
+        PinCycle(RngSpots.MermaidMainPattern, states[0]);
+        if (Mode == Level.Mode.Easy && states.Length > 1) {
+            PinCycle(RngSpots.MermaidGenericPattern, states[1]);
         }
     }
 
+    private static void PinCycle(string spotId, LevelProperties.FlyingMermaid.State state) {
+        if (state == null || state.patterns == null || state.patterns.Length < 2) {
+            return;
+        }
+        state.patternIndex = RngState.Index(spotId, Mode, state.patternIndex, state.patterns.Length, true);
+    }
+
+    // The fish pair, the summon permutation, and the spreadshot parry walk are all
+    // decided once when the mermaid initializes.
     [HarmonyPatch(typeof(FlyingMermaidLevelMermaid), nameof(FlyingMermaidLevelMermaid.LevelInit))]
     [HarmonyPostfix]
-    public static void PhaseOneFishManipulator(ref FlyingMermaidLevelMermaid __instance) {
-        if (FlyingMermaidPhaseOneFishPattern.Value != FlyingMermaidPhaseOneFishPatterns.Random) {
-            FlyingMermaidLevelMermaid.FishPossibility[] array = new FlyingMermaidLevelMermaid.FishPossibility[2];
-            array[0] = FlyingMermaidLevelMermaid.FishPossibility.Homer;
-            __instance.fishPattern = array;
-            __instance.fishIndex = Utility.GetUserPattern<FlyingMermaidPhaseOneFishPatterns>((int) FlyingMermaidPhaseOneFishPattern.Value);
+    public static void MermaidInitManipulator(FlyingMermaidLevelMermaid __instance, LevelProperties.FlyingMermaid properties) {
+        int fishPick = RngState.Index(RngSpots.MermaidFishType, Mode, -1, 2, false);
+        if (fishPick >= 0) {
+            FishPatternField.SetValue(__instance, FixedFish);
+            FishIndexField.SetValue(__instance, RngState.Index(
+                RngSpots.MermaidFishType, Mode, (int)FishIndexField.GetValue(__instance), 2, true));
         }
 
-    }
-
-    [HarmonyPatch(typeof(FlyingMermaidLevelMermaid), nameof(FlyingMermaidLevelMermaid.LevelInit))]
-    [HarmonyPostfix]
-    public static void PhaseOneSummonManipulator(ref FlyingMermaidLevelMermaid __instance) {
-        if (FlyingMermaidPhaseOneSummonPattern.Value != FlyingMermaidPhaseOneSummonPatterns.Random) {
-            FlyingMermaidLevelMermaid.SummonPossibility[] array = new FlyingMermaidLevelMermaid.SummonPossibility[] {
-                FlyingMermaidLevelMermaid.SummonPossibility.Seahorse,
-                FlyingMermaidLevelMermaid.SummonPossibility.Pufferfish,
-                FlyingMermaidLevelMermaid.SummonPossibility.Turtle
-            };
-
-            __instance.summonPattern = array;
-            __instance.summonIndex = Utility.GetUserPattern<FlyingMermaidPhaseOneSummonPatterns>((int) FlyingMermaidPhaseOneSummonPattern.Value);
+        int orderPick = RngState.Index(RngSpots.MermaidSummonOrder, Mode, -1, 6, false);
+        if (orderPick >= 0) {
+            SummonPatternField.SetValue(__instance, SummonPermutation(orderPick));
+            SummonIndexField.SetValue(__instance, RngState.Index(
+                RngSpots.MermaidSummonStart, Mode, (int)SummonIndexField.GetValue(__instance), 3, true));
         }
 
+#if !v1_0
+        FieldInfo pinkField = RngSpots.FindField(typeof(LevelProperties.FlyingMermaid.SpreadshotFish), "spreadshotPinkString");
+        string pink = pinkField == null ? null : (string)pinkField.GetValue(properties.CurrentState.spreadshotFish);
+#else
+        string pink = null;
+#endif
+        if (!string.IsNullOrEmpty(pink)) {
+            SpreadPinkIndexField.SetValue(__instance, RngState.Index(
+                RngSpots.MermaidSpreadPink, Mode, (int)SpreadPinkIndexField.GetValue(__instance), pink.Length, false));
+        }
     }
 
+    /// <summary>The fight shuffles the three summons; the six permutations below are all
+    /// outcomes vanilla can roll (same enumeration as the catalog's option list).</summary>
+    private static FlyingMermaidLevelMermaid.SummonPossibility[] SummonPermutation(int index) {
+        FlyingMermaidLevelMermaid.SummonPossibility[] names = {
+            FlyingMermaidLevelMermaid.SummonPossibility.Seahorse,
+            FlyingMermaidLevelMermaid.SummonPossibility.Pufferfish,
+            FlyingMermaidLevelMermaid.SummonPossibility.Turtle
+        };
+        int count = 0;
+        for (int a = 0; a < 3; a++) {
+            for (int b = 0; b < 3; b++) {
+                if (b == a) {
+                    continue;
+                }
+                if (count++ == index) {
+                    return new[] { names[a], names[b], names[3 - a - b] };
+                }
+            }
+        }
+        return names;
+    }
 
+    // The pufferfish re-rolls its spawn row and its parry spacing on every summon attack.
+    [HarmonyPatch(typeof(FlyingMermaidLevelMermaid), "summonPufferfish_cr", MethodType.Enumerator)]
+    [HarmonyILManipulator]
+    public static void PufferfishManipulator(ILContext il) {
+        ILCursor cursor = new(il);
+        if (cursor.TryGotoNext(MoveType.After,
+                i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Pufferfish::spawnString") == true,
+                i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("GetRandom") == true)) {
+            cursor.EmitDelegate<Func<string, string>>(rolled => {
+                string[] rows = MermaidRows(mode0 => mode0.pufferfish.spawnString);
+                int vanilla = Array.IndexOf(rows, rolled);
+                if (vanilla < 0) {
+                    return rolled;
+                }
+                int pick = RngState.Index(RngSpots.MermaidPufferfishPattern, Mode, vanilla, rows.Length, false);
+                return rows[pick];
+            });
+        }
 
+        cursor.Index = 0;
+        while (cursor.TryGotoNext(MoveType.After,
+                   i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Pufferfish::pinkPufferSpawnRange") == true,
+                   i => i.OpCode == OpCodes.Callvirt && i.Operand?.ToString().Contains("RandomInt") == true)) {
+            cursor.EmitDelegate<Func<int, int>>(rolled => {
+                MinMax range = MermaidRange(mode0 => mode0.pufferfish.pinkPufferSpawnRange);
+                int count = (int)range.max - (int)range.min + 1;
+                int pick = RngState.Index(RngSpots.MermaidPufferfishParry, Mode, rolled - (int)range.min, count, false);
+                return (int)range.min + pick;
+            });
+            cursor.Index++; // avoid infinite loops
+        }
+    }
 
-    protected static bool IsWithinPhase(float phaseStart, float phaseEnd, FlyingMermaidLevel __instance) {
-        return (__instance.properties.CurrentState.stateName == LevelProperties.FlyingMermaid.States.Generic &&
-        (Level.Current.timeline.health - Level.Current.timeline.damage) / Level.Current.timeline.health < phaseStart &&
-        (Level.Current.timeline.health - Level.Current.timeline.damage) / Level.Current.timeline.health > phaseEnd);
+    // The final phase's pillar rows walk from one rolled start index.
+    [HarmonyPatch(typeof(FlyingMermaidLevelMerdusaHead), "spawn_yellow_dots_cr", MethodType.Enumerator)]
+    [HarmonyILManipulator]
+    public static void PillarManipulator(ILContext il) {
+        ILCursor cursor = new(il);
+        if (cursor.TryGotoNext(MoveType.After,
+                i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Coral::yellowDotPosString") == true,
+                i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("UnityEngine.Random::Range") == true)) {
+            cursor.EmitDelegate<Func<int, int>>(randomIndex => {
+                string[] rows = MermaidRows(mode0 => mode0.coral.yellowDotPosString);
+                return RngState.Index(RngSpots.MermaidPillarStart, Mode, randomIndex, rows.Length, false);
+            });
+        }
+    }
+
+    private static string[] MermaidRows(Func<LevelProperties.FlyingMermaid.State, string[]> pick) {
+        LevelProperties.FlyingMermaid properties = LevelProperties.FlyingMermaid.GetMode(Mode);
+        LevelProperties.FlyingMermaid.State[] states = (LevelProperties.FlyingMermaid.State[])RngSpots.FindField(
+            typeof(LevelProperties.FlyingMermaid), "states").GetValue(properties);
+        return states != null && states.Length > 0 ? pick(states[0]) : new string[0];
+    }
+
+    private static MinMax MermaidRange(Func<LevelProperties.FlyingMermaid.State, MinMax> pick) {
+        LevelProperties.FlyingMermaid properties = LevelProperties.FlyingMermaid.GetMode(Mode);
+        LevelProperties.FlyingMermaid.State[] states = (LevelProperties.FlyingMermaid.State[])RngSpots.FindField(
+            typeof(LevelProperties.FlyingMermaid), "states").GetValue(properties);
+        return states != null && states.Length > 0 ? pick(states[0]) : new MinMax(0f, 1f);
     }
 }

@@ -763,6 +763,99 @@ internal static class RngProfiles {
             perfect.GetOrCreateSpot(mouseBrokenMoveMaxX.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(28f, 1f));
         }
 
+        // Ported from the old Captain Brineybeard preset: both two-order phases open with
+        // Peashot then Shark, and the gun volleys use the game's longer shot-count rows.
+        RngSpot piratePhase2 = RngSpots.FindForMode(RngSpots.PiratePhase2Overall, Level.Mode.Normal);
+        RngSpot piratePhase2Start = RngSpots.FindForMode(RngSpots.PiratePhase2OverallStart, Level.Mode.Normal);
+        RngSpot piratePhase3 = RngSpots.FindForMode(RngSpots.PiratePhase3Overall, Level.Mode.Normal);
+        RngSpot piratePhase3Start = RngSpots.FindForMode(RngSpots.PiratePhase3OverallStart, Level.Mode.Normal);
+        RngSpot pirateGun1 = RngSpots.FindForMode(RngSpots.PiratePhase1Gun, Level.Mode.Normal);
+        RngSpot pirateGun2 = RngSpots.FindForMode(RngSpots.PiratePhase2Gun, Level.Mode.Normal);
+        RngSpot pirateGun3 = RngSpots.FindForMode(RngSpots.PiratePhase3Gun, Level.Mode.Normal);
+        if (piratePhase2 != null) {
+            perfect.GetOrCreateSpot(piratePhase2.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (piratePhase2Start != null) {
+            perfect.GetOrCreateSpot(piratePhase2Start.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (piratePhase3 != null) {
+            perfect.GetOrCreateSpot(piratePhase3.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (piratePhase3Start != null) {
+            perfect.GetOrCreateSpot(piratePhase3Start.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (pirateGun1 != null) {
+            perfect.GetOrCreateSpot(pirateGun1.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (pirateGun2 != null) {
+            perfect.GetOrCreateSpot(pirateGun2.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(1, 1f));
+        }
+        if (pirateGun3 != null) {
+            perfect.GetOrCreateSpot(pirateGun3.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(1, 1f));
+        }
+
+        // Ported from the old Cala Maria preset: phase 1 opens with Fish, the first fish
+        // is the spreadshot and the first summon is the pufferfish.
+        RngSpot mermaidPattern = RngSpots.FindForMode(RngSpots.MermaidMainPattern, Level.Mode.Normal);
+        RngSpot mermaidFish = RngSpots.FindForMode(RngSpots.MermaidFishType, Level.Mode.Normal);
+        RngSpot mermaidSummonOrder = RngSpots.FindForMode(RngSpots.MermaidSummonOrder, Level.Mode.Normal);
+        RngSpot mermaidSummonStart = RngSpots.FindForMode(RngSpots.MermaidSummonStart, Level.Mode.Normal);
+        if (mermaidPattern != null) {
+            perfect.GetOrCreateSpot(mermaidPattern.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(2, 1f));
+        }
+        if (mermaidFish != null) {
+            perfect.GetOrCreateSpot(mermaidFish.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (mermaidSummonOrder != null) {
+            perfect.GetOrCreateSpot(mermaidSummonOrder.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (mermaidSummonStart != null) {
+            perfect.GetOrCreateSpot(mermaidSummonStart.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(1, 1f));
+        }
+
+        // Ported from the old Phantom Express preset: the first pumpkin drops from the
+        // left and the right lollipop ghoul pops out first.
+        RngSpot trainPumpkin = RngSpots.FindForMode(RngSpots.TrainPumpkinSide, Level.Mode.Normal);
+        RngSpot trainGhoul = RngSpots.FindForMode(RngSpots.TrainStartingGhoul, Level.Mode.Normal);
+        if (trainPumpkin != null) {
+            perfect.GetOrCreateSpot(trainPumpkin.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (trainGhoul != null) {
+            perfect.GetOrCreateSpot(trainGhoul.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(1, 1f));
+        }
+
+        // Ported from the old King Dice preset: hearts at the third, fifth and seventh
+        // board spots, the cigar opens with a one-shot spit, Hopus Pocus opens with his
+        // fifth wand swing, parries come from the top and Pirouletta opens with a marble.
+        RngSpot heart1 = RngSpots.FindForMode(RngSpots.DiceHeart1, Level.Mode.Normal);
+        RngSpot heart2 = RngSpots.FindForMode(RngSpots.DiceHeart2, Level.Mode.Normal);
+        RngSpot heart3 = RngSpots.FindForMode(RngSpots.DiceHeart3, Level.Mode.Normal);
+        RngSpot cigarSpit = RngSpots.FindForMode(RngSpots.DiceCigarSpit, Level.Mode.Normal);
+        RngSpot rabbitPattern = RngSpots.FindForMode(RngSpots.DiceRabbitPattern, Level.Mode.Normal);
+        RngSpot rabbitParry = RngSpots.FindForMode(RngSpots.DiceRabbitParrySide, Level.Mode.Normal);
+        RngSpot roulettePattern = RngSpots.FindForMode(RngSpots.DiceRouletteOverall, Level.Mode.Normal);
+        if (heart1 != null) {
+            perfect.GetOrCreateSpot(heart1.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(2, 1f));
+        }
+        if (heart2 != null) {
+            perfect.GetOrCreateSpot(heart2.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(1, 1f));
+        }
+        if (heart3 != null) {
+            perfect.GetOrCreateSpot(heart3.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (cigarSpit != null) {
+            perfect.GetOrCreateSpot(cigarSpit.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (rabbitPattern != null) {
+            perfect.GetOrCreateSpot(rabbitPattern.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(6, 1f));
+        }
+        if (rabbitParry != null) {
+            perfect.GetOrCreateSpot(rabbitParry.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (roulettePattern != null) {
+            perfect.GetOrCreateSpot(roulettePattern.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(1, 1f));
+        }
+
         Profiles[PerfectName] = perfect;
     }
 

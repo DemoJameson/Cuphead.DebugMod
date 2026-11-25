@@ -1,96 +1,50 @@
-﻿#if v1_3
+#if v1_3
 using System;
-using System.Collections.Generic;
+using System.Collections;
 using System.Reflection;
-using BepInEx.CupheadDebugMod.Config;
+using BepInEx.CupheadDebugMod.Rng;
 using HarmonyLib;
 using MonoMod.Cil;
-using static BepInEx.CupheadDebugMod.Config.SettingsEnums;
 using OpCodes = Mono.Cecil.Cil.OpCodes;
-
 
 namespace BepInEx.CupheadDebugMod.Components.RNG;
 
+// All values come from RngState, which passes vanilla results through untouched and only
+// resolves configured spots (see Rng/RngSpots.cs for the catalog).
 [HarmonyPatch]
 internal class RumRunnersPatternSelector : PluginComponent {
-    private static PatternString spiderPositionPattern;
-    private static PatternString spiderActionPositionPattern;
 
-    [HarmonyPatch(typeof(RumRunnersLevelSpider), "run_cr", MethodType.Enumerator)]
-    [HarmonyPrefix]
-    private static void ResetSpiderPatternStarts() {
-        spiderPositionPattern = null;
-        spiderActionPositionPattern = null;
-    }
+    private static Level.Mode Mode => Level.ScoringData.difficulty;
 
+    // The spider's first pass action is rolled once when the phase's run coroutine starts
+    // (N = does nothing, M = drops a mine).
     [HarmonyPatch(typeof(RumRunnersLevelSpider), "run_cr", MethodType.Enumerator)]
     [HarmonyILManipulator]
     private static void SpiderActionManipulator(ILContext il) {
         ILCursor cursor = new(il);
         if (cursor.TryGotoNext(MoveType.After,
-                i => i.OpCode == OpCodes.Call && i.Operand.ToString().Contains("Rand::Bool"))) {
-            cursor.EmitDelegate<Func<bool, bool>>(randomAction => Settings.RumRunnersPhaseOneSpiderInitialAction.Value switch {
-                RumRunnersPhaseOneSpiderInitialActions.None => true,
-                RumRunnersPhaseOneSpiderInitialActions.Mine => false,
-                _ => randomAction
-            });
+                i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("Rand::Bool") == true)) {
+            cursor.EmitDelegate<Func<bool, bool>>(randomAction => RngState.Index(
+                RngSpots.RumSpiderFirstAction, Mode, randomAction ? 0 : 1, 2, false) == 0);
         }
 
+        // The position, action and action position cycles are flattened starts: the pin
+        // lands on the entry just before the chosen one because PatternString pops
+        // advance before reading.
         if (TryGotoAfterPatternStringCtor(cursor, "<spiderPositionString>")) {
-            cursor.EmitDelegate<Func<PatternString, PatternString>>(positions => {
-                int positionIndex = Level.CurrentMode == Level.Mode.Easy
-                    ? (int)Settings.RumRunnersPhaseOneSpiderPositionEasy.Value - 2
-                    : (int)Settings.RumRunnersPhaseOneSpiderPositionNormalHard.Value - 2;
-                if (positionIndex >= -1) {
-                    spiderPositionPattern = positions;
-                }
-                return positions;
-            });
+            cursor.EmitDelegate<Func<PatternString, PatternString>>(positions =>
+                PinFlattened(positions, RngSpots.RumSpiderPosition));
         }
 
         if (TryGotoAfterPatternStringCtor(cursor, "<spiderActionString>")) {
-            cursor.EmitDelegate<Func<PatternString, PatternString>>(actions => {
-                int actionIndex = Level.CurrentMode switch {
-                    Level.Mode.Easy => (int)Settings.RumRunnersPhaseOneSpiderActionEasy.Value - 2,
-                    Level.Mode.Hard => (int)Settings.RumRunnersPhaseOneSpiderActionHard.Value - 2,
-                    _ => (int)Settings.RumRunnersPhaseOneSpiderActionEasyNormal.Value - 2
-                };
-                if (actionIndex >= -1) {
-                    actions.SetSubStringIndex(actionIndex);
-                }
-                return actions;
-            });
+            cursor.EmitDelegate<Func<PatternString, PatternString>>(actions =>
+                PinFlattened(actions, RngSpots.RumSpiderAction));
         }
 
         if (TryGotoAfterPatternStringCtor(cursor, "<spiderActionPositionString>")) {
-            cursor.EmitDelegate<Func<PatternString, PatternString>>(actionPositions => {
-                if (Settings.RumRunnersPhaseOneSpiderActionPosition.Value != RumRunnersPhaseOneSpiderActionPositions.Random) {
-                    spiderActionPositionPattern = actionPositions;
-                }
-                return actionPositions;
-            });
+            cursor.EmitDelegate<Func<PatternString, PatternString>>(actionPositions =>
+                PinFlattened(actionPositions, RngSpots.RumSpiderActionPosition));
         }
-    }
-
-    [HarmonyPatch(typeof(PatternString), nameof(PatternString.PopInt))]
-    [HarmonyPostfix]
-    private static void SetSpiderPositionAfterInitialPop(PatternString __instance) {
-        if (!ReferenceEquals(__instance, spiderPositionPattern)) return;
-
-        int positionIndex = Level.CurrentMode == Level.Mode.Easy
-            ? (int)Settings.RumRunnersPhaseOneSpiderPositionEasy.Value - 2
-            : (int)Settings.RumRunnersPhaseOneSpiderPositionNormalHard.Value - 2;
-        __instance.SetSubStringIndex(positionIndex);
-        spiderPositionPattern = null;
-    }
-
-    [HarmonyPatch(typeof(PatternString), nameof(PatternString.PopFloat))]
-    [HarmonyPostfix]
-    private static void SetSpiderActionPositionAfterInitialPop(PatternString __instance) {
-        if (!ReferenceEquals(__instance, spiderActionPositionPattern)) return;
-
-        __instance.SetSubStringIndex((int)Settings.RumRunnersPhaseOneSpiderActionPosition.Value - 2);
-        spiderActionPositionPattern = null;
     }
 
     private static bool TryGotoAfterPatternStringCtor(ILCursor cursor, string targetField) {
@@ -104,47 +58,85 @@ internal class RumRunnersPatternSelector : PluginComponent {
         return false;
     }
 
-    [HarmonyPatch(typeof(RumRunnersLevelSpider), nameof(RumRunnersLevelSpider.LevelInit))]
-    [HarmonyILManipulator]
-    private static void MinePlacementManipulator(ILContext il) {
-        ILCursor cursor = new(il);
-        if (!cursor.TryGotoNext(MoveType.After,
-                i => i.OpCode == OpCodes.Call && i.Operand.ToString().Contains("UnityEngine.Random::Range"))) {
-            return;
+    private static PatternString PinFlattened(PatternString pattern, string spotId) {
+        int flat = RngState.Index(spotId, Mode, -1, FlattenedLength(pattern), true);
+        if (flat >= 0) {
+            ApplyFlattened(pattern, flat);
         }
-
-        cursor.EmitDelegate<Func<int, int>>(randomIndex => {
-        int selectedIndex = Level.CurrentMode switch {
-            Level.Mode.Easy => (int)Settings.RumRunnersPhaseOneMinePlacementEasy.Value - 1,
-            Level.Mode.Hard => (int)Settings.RumRunnersPhaseOneMinePlacementHard.Value - 1,
-            _ => (int)Settings.RumRunnersPhaseOneMinePlacementNormal.Value - 1
-        };
-
-            return selectedIndex >= 0 ? selectedIndex : randomIndex;
-        });
+        return pattern;
     }
 
+    private static int FlattenedLength(PatternString pattern) {
+        int total = 0;
+        foreach (string row in pattern.mainPatternString) {
+            total += row.Split(new[] { ',' }).Length;
+        }
+        return total;
+    }
+
+    private static void ApplyFlattened(PatternString pattern, int flat) {
+        int running = 0;
+        for (int main = 0; main < pattern.mainPatternString.Length; main++) {
+            int count = pattern.mainPatternString[main].Split(new[] { ',' }).Length;
+            if (flat < running + count) {
+                pattern.mainIndex = main;
+                pattern.subIndex = flat - running;
+                pattern.subPatternString = pattern.mainPatternString[main].Split(new[] { ',' });
+                return;
+            }
+            running += count;
+        }
+    }
+
+    // The mine placement walks a flattened cycle from a rolled start, decided when the
+    // spider initializes.
+    [HarmonyPatch(typeof(RumRunnersLevelSpider), nameof(RumRunnersLevelSpider.LevelInit))]
+    [HarmonyPostfix]
+    private static void MinePlacementManipulator(RumRunnersLevelSpider __instance) {
+        string[] rows = __instance.properties.CurrentState.mine.minePlacementString;
+        int flat = RngState.Index(RngSpots.RumMinePlacement, Mode, -1, FlattenedStringLength(rows), false);
+        if (flat >= 0) {
+            int running = 0;
+            for (int main = 0; main < rows.Length; main++) {
+                int count = rows[main].Split(new[] { ',' }).Length;
+                if (flat < running + count) {
+                    __instance.mineMainIndex = main;
+                    __instance.mineIndex = flat - running;
+                    return;
+                }
+                running += count;
+            }
+        }
+    }
+
+    private static int FlattenedStringLength(string[] rows) {
+        int total = 0;
+        foreach (string row in rows) {
+            total += row.Split(new[] { ',' }).Length;
+        }
+        return total;
+    }
+
+    // The anteater's snout position is a flattened start; its action is a row pick (the
+    // action string always reads from its first entry).
     [HarmonyPatch(typeof(RumRunnersLevelAnteater), nameof(RumRunnersLevelAnteater.LevelInit))]
     [HarmonyPostfix]
-    private static void SnoutPositionManipulator(ref RumRunnersLevelAnteater __instance) {
-        if (Settings.RumRunnersPhaseThreeSnoutPosition.Value != RumRunnersPhaseThreeSnoutPositions.Random) {
-            __instance.snoutPositionPattern.subIndex = Utility.GetUserPattern<RumRunnersPhaseThreeSnoutPositions>((int) Settings.RumRunnersPhaseThreeSnoutPosition.Value);
+    private static void SnoutManipulator(RumRunnersLevelAnteater __instance) {
+        PatternString position = __instance.snoutPositionPattern;
+        if (position != null) {
+            int flat = RngState.Index(RngSpots.RumSnoutPosition, Mode, -1, FlattenedLength(position), true);
+            if (flat >= 0) {
+                ApplyFlattened(position, flat);
+            }
         }
 
-        int actionIndex = Level.CurrentMode switch {
-            Level.Mode.Hard => (int)Settings.RumRunnersPhaseThreeSnoutActionHard.Value - 1,
-            Level.Mode.Normal => (int)Settings.RumRunnersPhaseThreeSnoutActionNormal.Value - 1,
-            _ => -1
-        };
-        if (actionIndex >= 0) {
-            SetPatternMainIndex(__instance.snoutAttackPattern, actionIndex);
+        string[] rows = __instance.properties.CurrentState.anteaterSnout.snoutActionArray;
+        if (rows.Length > 0) {
+            int pick = RngState.Index(RngSpots.RumSnoutAction, Mode, __instance.snoutAttackPattern.GetMainStringIndex(), rows.Length, false);
+            __instance.snoutAttackPattern.SetMainStringIndex(pick);
+            __instance.snoutAttackPattern.SetSubStringIndex(0);
+            __instance.snoutAttackPattern.subPatternString = rows[pick].Split(new[] { ',' });
         }
-    }
-
-    private static void SetPatternMainIndex(PatternString pattern, int index) {
-        pattern.SetSubStringIndex(pattern.SubStringLength() - 1);
-        pattern.SetMainStringIndex(index - 1);
-        pattern.IncrementString();
     }
 }
 #endif

@@ -72,85 +72,11 @@ public class Settings : PluginComponent {
 
     public static ConfigEntry<bool> SkipToLastSafeSpace;
 
-    public static ConfigEntry<RngOverride> RngOverride;
     public static ConfigEntry<bool> ShowSimpleExpertRNG;
     public static ConfigEntry<bool> ShowUnusedLevels;
 
     public static ConfigEntry<KeyboardShortcut> RngMenu;
     public static ConfigEntry<bool> EnablePatternForms;
-
-    public static ConfigEntry<PiratePhaseThreeGunPatternsEasy> PiratePhaseThreeGunPatternEasy;
-    public static ConfigEntry<PiratePhaseFourGunPatternsEasy> PiratePhaseFourGunPatternEasy;
-    public static ConfigEntry<PiratePhaseSevenGunPatternsEasy> PiratePhaseSevenGunPatternEasy;
-    public static ConfigEntry<PiratePhaseOneGunPatternsNormal> PiratePhaseOneGunPatternNormal;
-    public static ConfigEntry<PiratePhaseTwoGunPatternsNormal> PiratePhaseTwoGunPatternNormal;
-    public static ConfigEntry<PiratePhaseThreeGunPatternsNormal> PiratePhaseThreeGunPatternNormal;
-    public static ConfigEntry<PiratePhaseOneGunPatternsHard> PiratePhaseOneGunPatternHard;
-    public static ConfigEntry<PiratePhaseTwoGunPatternsHard> PiratePhaseTwoGunPatternHard;
-    public static ConfigEntry<PiratePhaseThreeGunPatternsHard> PiratePhaseThreeGunPatternHard;
-    public static ConfigEntry<PiratePhaseFourPatternsEasy> PiratePhaseFourPatternEasy;
-    public static ConfigEntry<PiratePhaseSevenPatternsEasy> PiratePhaseSevenPatternEasy;
-    public static ConfigEntry<PiratePhaseTwoPatternsNormalHard> PiratePhaseTwoPatternNormalHard;
-    public static ConfigEntry<PiratePhaseThreePatternsNormalHard> PiratePhaseThreePatternNormalHard;
-    public static ConfigEntry<float> PirateDogFishDelay;
-    public static ConfigEntry<FlyingMermaidPhaseOneFirstPatternsEasy> FlyingMermaidPhaseOneFirstPatternEasy;
-    public static ConfigEntry<FlyingMermaidPhaseOneSecondPatternsEasy> FlyingMermaidPhaseOneSecondPatternEasy;
-    public static ConfigEntry<FlyingMermaidPhaseOnePatternsNormalHard> FlyingMermaidPhaseOnePatternNormalHard;
-    public static ConfigEntry<FlyingMermaidPhaseOneFishPatterns> FlyingMermaidPhaseOneFishPattern;
-    public static ConfigEntry<FlyingMermaidPhaseOneSummonPatterns> FlyingMermaidPhaseOneSummonPattern;
-    public static ConfigEntry<TrainPumpkinStartingDirections> TrainPumpkinStartingDirection;
-    public static ConfigEntry<TrainStartingGhouls> TrainStartingGhoul;
-    public static ConfigEntry<DicePalaceHeartPositions1> DicePalaceHeartPosition1;
-    public static ConfigEntry<DicePalaceHeartPositions2> DicePalaceHeartPosition2;
-    public static ConfigEntry<DicePalaceHeartPositions3> DicePalaceHeartPosition3;
-    public static ConfigEntry<DicePalaceCigarSpitAttackCountsNormal> DicePalaceCigarSpitAttackCountNormal;
-    public static ConfigEntry<DicePalaceCigarSpitAttackCountsHard> DicePalaceCigarSpitAttackCountHard;
-    public static ConfigEntry<DicePalaceChipsPatternsNormal> DicePalaceChipsPatternNormal;
-    public static ConfigEntry<DicePalaceChipsPatternsHard> DicePalaceChipsPatternHard;
-    public static ConfigEntry<DicePalaceRabbitPatterns> DicePalaceRabbitPattern;
-    public static ConfigEntry<DicePalaceRabbitParryDirections> DicePalaceRabbitParryDirection;
-    public static ConfigEntry<DicePalaceRoulettePatterns> DicePalaceRoulettePattern;
-    public static ConfigEntry<DicePalaceRouletteTwirlAmountsNormal> DicePalaceRouletteTwirlAmountNormal;
-
-#if v1_3
-    public static ConfigEntry<OldManPhaseOnePatterns> OldManPhaseOnePattern;
-    public static ConfigEntry<OldManPhaseOnePlatformRemoveOrdersNormal> OldManPhaseOnePlatformRemoveOrderNormal;
-    public static ConfigEntry<OldManPhaseTwoLeftPuppetPatternsEasy> OldManPhaseTwoLeftPuppetPatternEasy;
-    public static ConfigEntry<OldManPhaseTwoRightPuppetPatternsEasy> OldManPhaseTwoRightPuppetPatternEasy;
-    public static ConfigEntry<OldManPhaseTwoLeftNormalRightHardPuppetPatterns> OldManPhaseTwoLeftNormalRightHardPuppetPattern;
-    public static ConfigEntry<OldManPhaseTwoRightNormalLeftHardPuppetPatterns> OldManPhaseTwoRightNormalLeftHardPuppetPattern;
-    public static ConfigEntry<SnowCultPhaseOnePatterns> SnowCultPhaseOnePattern;
-    public static ConfigEntry<SnowCultPhaseOneStartPositions> SnowCultPhaseOneStartPosition;
-    public static ConfigEntry<SnowCultPhaseTwoPatterns> SnowCultPhaseTwoPattern;
-    public static ConfigEntry<SnowCultPhaseThreePatterns> SnowCultPhaseThreePattern;
-    public static ConfigEntry<float> AirplanePhaseOneAttackDelay;
-    public static ConfigEntry<AirplanePhaseOnePatterns> AirplanePhaseOnePattern;
-    public static ConfigEntry<AirplanePhaseOneSides> AirplanePhaseOneSide;
-    public static ConfigEntry<AirplanePhaseOneParryPatterns> AirplanePhaseOneParryPattern;
-    public static ConfigEntry<AirplanePhaseOneParryPatternsSimple> AirplanePhaseOneParryPatternSimple;
-    public static ConfigEntry<AirplanePhaseTwoTerrierRotationDirections> AirplanePhaseTwoTerrierRotationDirection;
-    public static ConfigEntry<AirplaneTurretPatterns> AirplaneTurretPattern;
-    public static ConfigEntry<AirplaneTurretPatternsSimple> AirplaneTurretPatternSimple;
-    public static ConfigEntry<AirplaneTurretPatternsHard> AirplaneTurretPatternHard;
-    public static ConfigEntry<RumRunnersPhaseThreeSnoutPositions> RumRunnersPhaseThreeSnoutPosition;
-    public static ConfigEntry<RumRunnersPhaseThreeSnoutActionsNormal> RumRunnersPhaseThreeSnoutActionNormal;
-    public static ConfigEntry<RumRunnersPhaseThreeSnoutActionsHard> RumRunnersPhaseThreeSnoutActionHard;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderActionsEasy> RumRunnersPhaseOneSpiderActionEasy;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderActionsEasyNormal> RumRunnersPhaseOneSpiderActionEasyNormal;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderActionsHard> RumRunnersPhaseOneSpiderActionHard;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderInitialActions> RumRunnersPhaseOneSpiderInitialAction;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderPositionsEasy> RumRunnersPhaseOneSpiderPositionEasy;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderPositionsNormalHard> RumRunnersPhaseOneSpiderPositionNormalHard;
-    public static ConfigEntry<RumRunnersPhaseOneSpiderActionPositions> RumRunnersPhaseOneSpiderActionPosition;
-    public static ConfigEntry<RumRunnersPhaseOneMinePlacementsEasy> RumRunnersPhaseOneMinePlacementEasy;
-    public static ConfigEntry<RumRunnersPhaseOneMinePlacementsNormal> RumRunnersPhaseOneMinePlacementNormal;
-    public static ConfigEntry<RumRunnersPhaseOneMinePlacementsHard> RumRunnersPhaseOneMinePlacementHard;
-    public static ConfigEntry<SaltbakerPhaseOneTablePatterns> SaltbakerPhaseOneTablePattern;
-    public static ConfigEntry<SaltbakerPhaseOnePatterns> SaltbakerPhaseOnePattern;
-    public static ConfigEntry<SaltbakerParryStringPatterns> SaltbakerParryStringPattern;
-    public static ConfigEntry<SaltbakerPhaseThreeSawPatterns> SaltbakerPhaseThreeSawPattern;
-#endif
-
 
     public static event Action OnKeyUpdate;
 
@@ -223,89 +149,15 @@ public class Settings : PluginComponent {
 
         SkipToLastSafeSpace = config.Bind("King Dice", "Skip To Last Safe Space", false, --order);
 
-        RngOverride = config.Bind("RNG", "RNG Override", BepInEx.CupheadDebugMod.Config.SettingsEnums.RngOverride.Custom, --order);
         ShowSimpleExpertRNG = config.Bind("RNG", "Show Simple / Expert RNG", false, --order);
         ConfigExtensions.SetDifficultySpecificOptionsVisible(ShowSimpleExpertRNG.Value);
         ShowSimpleExpertRNG.SettingChanged += ShowSimpleExpertRNGOnSettingChanged;
         ShowUnusedLevels = config.Bind("Misc", "Show Unused Levels / Items", false, --order);
 
-        PiratePhaseThreeGunPatternEasy = config.Bind("RNG Captain Brineybeard", "Phase 3 Gun Simple", PiratePhaseThreeGunPatternsEasy.Random, --order);
-        PiratePhaseFourGunPatternEasy = config.Bind("RNG Captain Brineybeard", "Phase 4 Gun Simple", PiratePhaseFourGunPatternsEasy.Random, --order);
-        PiratePhaseSevenGunPatternEasy = config.Bind("RNG Captain Brineybeard", "Phase 7 Gun Simple", PiratePhaseSevenGunPatternsEasy.Random, --order);
-        PiratePhaseOneGunPatternNormal = config.Bind("RNG Captain Brineybeard", "Phase 1 Gun Regular", PiratePhaseOneGunPatternsNormal.Random, --order);
-        PiratePhaseTwoGunPatternNormal = config.Bind("RNG Captain Brineybeard", "Phase 2 Gun Regular", PiratePhaseTwoGunPatternsNormal.Random, --order);
-        PiratePhaseThreeGunPatternNormal = config.Bind("RNG Captain Brineybeard", "Phase 3 Gun Regular", PiratePhaseThreeGunPatternsNormal.Random, --order);
-        PiratePhaseOneGunPatternHard = config.Bind("RNG Captain Brineybeard", "Phase 1 Gun Expert", PiratePhaseOneGunPatternsHard.Random, --order);
-        PiratePhaseTwoGunPatternHard = config.Bind("RNG Captain Brineybeard", "Phase 2 Gun Expert", PiratePhaseTwoGunPatternsHard.Random, --order);
-        PiratePhaseThreeGunPatternHard = config.Bind("RNG Captain Brineybeard", "Phase 3 Gun Expert", PiratePhaseThreeGunPatternsHard.Random, --order);
-        PiratePhaseFourPatternEasy = config.Bind("RNG Captain Brineybeard", "Phase 4 Simple", PiratePhaseFourPatternsEasy.Random, --order);
-        PiratePhaseSevenPatternEasy = config.Bind("RNG Captain Brineybeard", "Phase 7 Simple", PiratePhaseSevenPatternsEasy.Random, --order);
-        PiratePhaseTwoPatternNormalHard = config.Bind("RNG Captain Brineybeard", "Phase 2 Regular/Expert", PiratePhaseTwoPatternsNormalHard.Random, --order);
-        PiratePhaseThreePatternNormalHard = config.Bind("RNG Captain Brineybeard", "Phase 3 Regular/Expert", PiratePhaseThreePatternsNormalHard.Random, --order);
-        PirateDogFishDelay = config.Bind("RNG Captain Brineybeard", "Dogfish Delay (0.3-0.5 for Simple, 1.3-2.0 for Regular, 0.9-1.3 for Expert. -1 for random)", -1f, --order);
-        FlyingMermaidPhaseOneFirstPatternEasy = config.Bind("RNG Cala Maria", "Phase 1 First Simple", FlyingMermaidPhaseOneFirstPatternsEasy.Random, --order);
-        FlyingMermaidPhaseOneSecondPatternEasy = config.Bind("RNG Cala Maria", "Phase 1 Second Simple", FlyingMermaidPhaseOneSecondPatternsEasy.Random, --order);
-        FlyingMermaidPhaseOnePatternNormalHard = config.Bind("RNG Cala Maria", "Phase 1 Regular/Expert", FlyingMermaidPhaseOnePatternsNormalHard.Random, --order);
-        FlyingMermaidPhaseOneFishPattern = config.Bind("RNG Cala Maria", "Phase 1 Fish", FlyingMermaidPhaseOneFishPatterns.Random, --order);
-        FlyingMermaidPhaseOneSummonPattern = config.Bind("RNG Cala Maria", "Phase 1 Summon", FlyingMermaidPhaseOneSummonPatterns.Random, --order);
-        TrainPumpkinStartingDirection = config.Bind("RNG Phantom Express", "Pumpkin Starting Direction", TrainPumpkinStartingDirections.Random, --order);
-        TrainStartingGhoul = config.Bind("RNG Phantom Express", "Starting Ghoul", TrainStartingGhouls.Random, --order);
-        DicePalaceHeartPosition1 = config.Bind("RNG King Dice", "First Heart", DicePalaceHeartPositions1.Random, --order);
-        DicePalaceHeartPosition2 = config.Bind("RNG King Dice", "Second Heart", DicePalaceHeartPositions2.Random, --order);
-        DicePalaceHeartPosition3 = config.Bind("RNG King Dice", "Third Heart", DicePalaceHeartPositions3.Random, --order);
-        DicePalaceChipsPatternNormal = config.Bind("RNG King Dice", "Chips Bettigan Pattern Regular", DicePalaceChipsPatternsNormal.Random, --order);
-        DicePalaceChipsPatternHard = config.Bind("RNG King Dice", "Chips Bettigan Pattern Expert", DicePalaceChipsPatternsHard.Random, --order);
-        DicePalaceCigarSpitAttackCountNormal = config.Bind("RNG King Dice", "Mr. Wheezy Attack Count Regular", DicePalaceCigarSpitAttackCountsNormal.Random, --order);
-        DicePalaceCigarSpitAttackCountHard = config.Bind("RNG King Dice", "Mr. Wheezy Attack Count Expert", DicePalaceCigarSpitAttackCountsHard.Random, --order);
-        DicePalaceRabbitPattern = config.Bind("RNG King Dice", "Hopus Pocus Pattern", DicePalaceRabbitPatterns.Random, --order);
-        DicePalaceRabbitParryDirection = config.Bind("RNG King Dice", "Hopus Pocus Parry Direction", DicePalaceRabbitParryDirections.Random, --order);
-        DicePalaceRoulettePattern = config.Bind("RNG King Dice", "Pirouletta Pattern", DicePalaceRoulettePatterns.Random, --order);
-        DicePalaceRouletteTwirlAmountNormal = config.Bind("RNG King Dice", "Pirouletta Twirl Amount Regular", DicePalaceRouletteTwirlAmountsNormal.Random, --order);
-
-        // The Devil's RNG moved into the in-game RNG menu (profiles live in
-        // BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg); its legacy entries were removed.
+        // Every boss's RNG moved into the in-game RNG menu (profiles live in
+        // BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg); the legacy entries are gone.
         RngMenu = config.Bind("Menu", "Debug RNG Menu", new KeyboardShortcut(KeyCode.F7), --order);
         EnablePatternForms = config.Bind("Menu", "Enable Pattern Forms", false, --order);
-
-#if v1_3
-        OldManPhaseOnePattern = config.Bind("RNG Glumstone the Giant", "Phase One Pattern", OldManPhaseOnePatterns.Random, --order);
-        OldManPhaseOnePlatformRemoveOrderNormal = config.Bind("RNG Glumstone The Giant", "Phase 1 Platform Fall Order Regular", OldManPhaseOnePlatformRemoveOrdersNormal.Random, --order);
-        OldManPhaseTwoLeftPuppetPatternEasy = config.Bind("RNG Glumstone The Giant", "Phase 2 Left Puppet Simple", OldManPhaseTwoLeftPuppetPatternsEasy.Random, --order);
-        OldManPhaseTwoRightPuppetPatternEasy = config.Bind("RNG Glumstone The Giant", "Phase 2 Right Puppet Simple", OldManPhaseTwoRightPuppetPatternsEasy.Random, --order);
-        OldManPhaseTwoLeftNormalRightHardPuppetPattern = config.Bind("RNG Glumstone The Giant", "Phase 2 Left Puppet Regular / Right Expert", OldManPhaseTwoLeftNormalRightHardPuppetPatterns.Random, --order);
-        OldManPhaseTwoRightNormalLeftHardPuppetPattern = config.Bind("RNG Glumstone The Giant", "Phase 2 Right Puppet Regular / Left Expert", OldManPhaseTwoRightNormalLeftHardPuppetPatterns.Random, --order);
-        SnowCultPhaseOnePattern = config.Bind("RNG Mortimer Freeze", "Phase One Pattern", SnowCultPhaseOnePatterns.Random, --order);
-        SnowCultPhaseOneStartPosition = config.Bind("RNG Mortimer Freeze", "Phase One First Attack Position", SnowCultPhaseOneStartPositions.Random, --order);
-        SnowCultPhaseTwoPattern = config.Bind("RNG Mortimer Freeze", "Phase Two Pattern", SnowCultPhaseTwoPatterns.Random, --order);
-        SnowCultPhaseThreePattern = config.Bind("RNG Mortimer Freeze", "Phase Three Pattern", SnowCultPhaseThreePatterns.Random, --order);
-        AirplanePhaseOnePattern = config.Bind("RNG The Howling Aces", "Phase 1 Pattern", AirplanePhaseOnePatterns.Random, --order);
-        AirplanePhaseOneSide = config.Bind("RNG The Howling Aces", "Phase 1 Side", AirplanePhaseOneSides.Random, --order);
-        AirplanePhaseOneParryPattern = config.Bind("RNG The Howling Aces", "Phase 1 Parry Pattern", AirplanePhaseOneParryPatterns.Random, --order);
-        AirplanePhaseOneParryPatternSimple = config.Bind("RNG The Howling Aces", "Phase 1 Parry Pattern Simple", AirplanePhaseOneParryPatternsSimple.Random, --order);
-        AirplanePhaseOneAttackDelay = config.Bind("RNG The Howling Aces", "Phase 1 Attack Delay (2.5-4.0 for Simple, 2.0-3.5 for Regular, 1.5-3.0 for Expert. -1 for random)", -1f, --order);
-        AirplanePhaseTwoTerrierRotationDirection = config.Bind("RNG The Howling Aces", "Phase 2 Rotation", AirplanePhaseTwoTerrierRotationDirections.Random, --order);
-        AirplaneTurretPattern = config.Bind("RNG The Howling Aces", "Phase Three Turret Pattern", AirplaneTurretPatterns.Random, --order);
-        AirplaneTurretPatternSimple = config.Bind("RNG The Howling Aces", "Phase Three Turret Pattern Simple", AirplaneTurretPatternsSimple.Random, --order);
-        AirplaneTurretPatternHard = config.Bind("RNG The Howling Aces", "Phase Three Turret Pattern Expert", AirplaneTurretPatternsHard.Random, --order);
-        RumRunnersPhaseOneSpiderActionEasy = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Pattern Simple", RumRunnersPhaseOneSpiderActionsEasy.Random, --order);
-        RumRunnersPhaseOneSpiderActionEasyNormal = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Pattern Regular", RumRunnersPhaseOneSpiderActionsEasyNormal.Random, --order);
-        RumRunnersPhaseOneSpiderActionHard = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Pattern Expert", RumRunnersPhaseOneSpiderActionsHard.Random, --order);
-        RumRunnersPhaseOneSpiderInitialAction = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Initial Action", RumRunnersPhaseOneSpiderInitialActions.Random, --order);
-        RumRunnersPhaseOneSpiderPositionEasy = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Position Simple", RumRunnersPhaseOneSpiderPositionsEasy.Random, --order);
-        RumRunnersPhaseOneSpiderPositionNormalHard = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Position Regular/Expert", RumRunnersPhaseOneSpiderPositionsNormalHard.Random, --order);
-        RumRunnersPhaseOneSpiderActionPosition = config.Bind("RNG Moonshine Mob", "Phase 1 Spider Action Position", RumRunnersPhaseOneSpiderActionPositions.Random, --order);
-        RumRunnersPhaseOneMinePlacementEasy = config.Bind("RNG Moonshine Mob", "Phase 1 Mine Placement Simple", RumRunnersPhaseOneMinePlacementsEasy.Random, --order);
-        RumRunnersPhaseOneMinePlacementNormal = config.Bind("RNG Moonshine Mob", "Phase 1 Mine Placement Regular", RumRunnersPhaseOneMinePlacementsNormal.Random, --order);
-        RumRunnersPhaseOneMinePlacementHard = config.Bind("RNG Moonshine Mob", "Phase 1 Mine Placement Expert", RumRunnersPhaseOneMinePlacementsHard.Random, --order);
-        RumRunnersPhaseThreeSnoutPosition = config.Bind("RNG Moonshine Mob", "Phase 3 Snout Position", RumRunnersPhaseThreeSnoutPositions.Random, --order);
-        RumRunnersPhaseThreeSnoutActionNormal = config.Bind("RNG Moonshine Mob", "Phase 3 Snout Pattern Regular", RumRunnersPhaseThreeSnoutActionsNormal.Random, --order);
-        RumRunnersPhaseThreeSnoutActionHard = config.Bind("RNG Moonshine Mob", "Phase 3 Snout Pattern Expert", RumRunnersPhaseThreeSnoutActionsHard.Random, --order);
-        SaltbakerPhaseOneTablePattern = config.Bind("RNG Chef Saltbaker", "Phase One Table Pattern", SaltbakerPhaseOneTablePatterns.Random, --order);
-        SaltbakerPhaseOnePattern = config.Bind("RNG Chef Saltbaker", "Phase 1 Pattern", SaltbakerPhaseOnePatterns.Random, --order);
-        SaltbakerParryStringPattern = config.Bind("RNG Chef Saltbaker", "Sugarcubes Parry String", SaltbakerParryStringPatterns.Random, --order);
-        SaltbakerPhaseThreeSawPattern = config.Bind("RNG Chef Saltbaker", "Phase 3 Saw Pattern", SaltbakerPhaseThreeSawPatterns.Random, --order);
-        
-#endif
 
     }
 
