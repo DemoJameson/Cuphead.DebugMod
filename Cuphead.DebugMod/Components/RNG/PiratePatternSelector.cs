@@ -3,6 +3,8 @@ using System.Collections;
 using System.Reflection;
 using BepInEx.CupheadDebugMod.Rng;
 using HarmonyLib;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using OpCodes = Mono.Cecil.Cil.OpCodes;
 
@@ -22,8 +24,10 @@ public class PiratePatternSelector : PluginComponent {
     // the compound card pins the list (readonly field swap) and the start index.
     private static readonly FieldInfo PatternsField = typeof(LevelProperties.Pirate.State).GetField(
         "patterns", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    private static readonly FieldInfo StateIndexField = RngSpots.FindField(typeof(LevelProperties.Pirate), "stateIndex");
 
     private static LevelProperties.Pirate properties;
+    private static PirateLevel currentLevel;
 
     private static LevelProperties.Pirate.State[] States => (LevelProperties.Pirate.State[])RngSpots.FindField(
         typeof(LevelProperties.Pirate), "states").GetValue(properties);
@@ -32,6 +36,7 @@ public class PiratePatternSelector : PluginComponent {
     [HarmonyPostfix]
     public static void PhasePatternManipulator(PirateLevel __instance) {
         properties = __instance.properties;
+        currentLevel = __instance;
         LevelProperties.Pirate.State[] states = States;
         if (states == null || states.Length < 4) {
             return;
@@ -43,17 +48,17 @@ public class PiratePatternSelector : PluginComponent {
             PinStart(RngSpots.PiratePhase7Overall, states[6]);
             return;
         }
-        ApplyCompound(RngSpots.PiratePhase2Overall, RngSpots.PiratePhase2OverallStart, states[1]);
-        ApplyCompound(RngSpots.PiratePhase3Overall, RngSpots.PiratePhase3OverallStart, states[2]);
+        ApplyCompound(RngSpots.PiratePhase2Overall, RngSpots.PiratePhase2OverallStart, states[1], 1);
+        ApplyCompound(RngSpots.PiratePhase3Overall, RngSpots.PiratePhase3OverallStart, states[2], 2);
     }
 
-    private static void ApplyCompound(string primaryId, string startId, LevelProperties.Pirate.State state) {
+    private static void ApplyCompound(string primaryId, string startId, LevelProperties.Pirate.State state, int phaseIndex) {
         if (state == null || state.patterns == null) {
             return;
         }
         int listPick = RngState.Index(primaryId, Mode, -1, 2, false);
         if (listPick >= 0) {
-            LevelProperties.Pirate.Pattern[][] orders = RngSpots.PirateOrdersFor(Mode);
+            LevelProperties.Pirate.Pattern[][] orders = RngSpots.PirateOrdersFor(Mode, phaseIndex);
             if (orders != null && listPick < orders.Length) {
                 PatternsField.SetValue(state, orders[listPick]);
             }
@@ -69,36 +74,56 @@ public class PiratePatternSelector : PluginComponent {
     }
 
     private static int PhaseOf() {
-        LevelProperties.Pirate.State current = properties.CurrentState;
-        LevelProperties.Pirate.State[] states = States;
-        for (int i = 0; i < states.Length; i++) {
-            if (ReferenceEquals(states[i], current)
-                || (states[i].healthTrigger == current.healthTrigger && states[i].stateName == current.stateName)) {
-                return i;
-            }
+        if (properties == null || StateIndexField == null) {
+            return -1;
         }
-        return -1;
+        return (int)StateIndexField.GetValue(properties);
     }
 
-    // The gun's volley pattern re-rolls once per Peashot attack and is consumed as-is.
-    [HarmonyPatch(typeof(PirateLevel), "peashot_cr", MethodType.Enumerator)]
+    // Harmony does not invoke a prefix on this compiler-generated outer iterator method,
+    // so redirect the call made by nextPattern_cr's actual MoveNext state machine instead.
+    // The original call only allocates its iterator; its body has not run yet, so replacing
+    // that returned IEnumerator loses no vanilla roll or behavior.
+    [HarmonyPatch(typeof(PirateLevel), "nextPattern_cr", MethodType.Enumerator)]
     [HarmonyILManipulator]
-    public static void GunManipulator(ILContext il) {
+    public static void PeashotCallManipulator(ILContext il) {
         ILCursor cursor = new(il);
-        if (cursor.TryGotoNext(MoveType.After,
-                i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Peashot::patterns") == true,
-                i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("UnityEngine.Random::Range") == true)) {
-            cursor.EmitDelegate<Func<int, int>>(randomIndex => {
-                if (properties == null) {
-                    return randomIndex;
-                }
-                string spotId = PirateGunSpot(PhaseOf());
-                if (spotId == null) {
-                    return randomIndex;
-                }
-                return RngState.Index(spotId, Mode, randomIndex, properties.CurrentState.peashot.patterns.Length, false);
-            });
+        while (cursor.TryGotoNext(MoveType.After,
+                   i => i.OpCode == OpCodes.Call && i.Operand is MethodReference method && method.Name == "peashot_cr")) {
+            cursor.EmitDelegate<Func<IEnumerator, IEnumerator>>(original =>
+                currentLevel == null ? original : newPeashot_cr(currentLevel));
+            cursor.Index++; // avoid finding the same call again
         }
+    }
+
+    private static IEnumerator newPeashot_cr(PirateLevel __instance) {
+        LevelProperties.Pirate.Peashot gun = properties.CurrentState.peashot;
+        int vanilla = UnityEngine.Random.Range(0, gun.patterns.Length);
+        int phase = PhaseOf();
+        string spotId = PirateGunSpot(phase);
+        int selected = spotId == null
+            ? vanilla
+            : RngState.Index(spotId, Mode, vanilla, gun.patterns.Length, false);
+        KeyValue[] pattern = KeyValue.ListFromString(gun.patterns[selected], new[] { 'P', 'D' });
+
+        __instance.pirate.StartGun();
+        yield return CupheadTime.WaitForSeconds(__instance, gun.startDelay);
+        for (int i = 0; i < pattern.Length; i++) {
+            if (pattern[i].key == "P") {
+                int shots = 0;
+                while ((float)shots < pattern[i].value) {
+                    yield return CupheadTime.WaitForSeconds(__instance, gun.shotDelay);
+                    __instance.pirate.FireGun(gun);
+                    shots++;
+                }
+            } else {
+                yield return CupheadTime.WaitForSeconds(__instance, pattern[i].value);
+            }
+            yield return null;
+        }
+        __instance.pirate.EndGun();
+        yield return CupheadTime.WaitForSeconds(__instance, (float)gun.endDelay);
+        yield break;
     }
 
     private static string PirateGunSpot(int phase) {

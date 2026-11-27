@@ -122,7 +122,7 @@ public class FlyingMermaidPatternSelector : PluginComponent {
 #if v1_3
         yield return __instance.animator.WaitForAnimationToEnd(__instance, "Summon_Start", false, true);
 #else
-        yield return base.animator.WaitForAnimationToEnd(this, "Summon_Start", false);
+        yield return __instance.animator.WaitForAnimationToEnd(__instance, "Summon_Start", false);
 #endif
         AudioManager.Play("level_mermaid_summon_loop_start");
         yield return CupheadTime.WaitForSeconds(__instance, p.holdBeforeCreature);
@@ -147,7 +147,7 @@ public class FlyingMermaidPatternSelector : PluginComponent {
 #if v1_3
         yield return __instance.animator.WaitForAnimationToEnd(__instance, "Summon_End", false, true);
 #else
-        yield return base.animator.WaitForAnimationToEnd(this, "Summon_End", false);
+        yield return __instance.animator.WaitForAnimationToEnd(__instance, "Summon_End", false);
 #endif
 
         yield return CupheadTime.WaitForSeconds(__instance, p.hesitateAfterAttack);

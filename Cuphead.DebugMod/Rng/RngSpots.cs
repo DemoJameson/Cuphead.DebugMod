@@ -3987,10 +3987,21 @@ internal static class RngSpots {
         return State<LevelProperties.Pirate.State>(mode, typeof(LevelProperties.Pirate), index);
     }
 
-    private static readonly string[] PirateNames = { "Peashot", "Shark", "Squid", "Dogfish", "Boat" };
-
     private static string PrettyPirate(LevelProperties.Pirate.Pattern pattern) {
-        return Pretty(PirateNames, (int)pattern);
+        switch (pattern) {
+            case LevelProperties.Pirate.Pattern.Peashot:
+                return "Peashot";
+            case LevelProperties.Pirate.Pattern.Shark:
+                return "Shark";
+            case LevelProperties.Pirate.Pattern.Squid:
+                return "Squid";
+            case LevelProperties.Pirate.Pattern.DogFish:
+                return "Dogfish";
+            case LevelProperties.Pirate.Pattern.Boat:
+                return "Boat";
+            default:
+                return pattern.ToString();
+        }
     }
 
     private static string JoinedPirate(LevelProperties.Pirate.Pattern[] list) {
@@ -4005,27 +4016,37 @@ internal static class RngSpots {
     // phase 2 and 3, read from the game's own data (the roll happens inside the State
     // constructor, so the losing order is not reachable through the state objects).
     private static readonly Dictionary<string, LevelProperties.Pirate.Pattern[][]> PiratePhaseOrders = new Dictionary<string, LevelProperties.Pirate.Pattern[][]>(StringComparer.Ordinal) {
-        { "easy", null },
-        { "normal", new[] {
+        // Keys use the actual state index (1 = Regular/Expert phase 2, 2 = phase 3).
+        // Regular's phase 3 has a different second order from phase 2; Expert's two
+        // phases use the same pair.
+        { "normal@1", new[] {
             new[] { LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish },
             new[] { LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish, LevelProperties.Pirate.Pattern.Peashot }
         } },
-        { "hard", new[] {
+        { "normal@2", new[] {
+            new[] { LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish },
+            new[] { LevelProperties.Pirate.Pattern.DogFish, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot }
+        } },
+        { "hard@1", new[] {
+            new[] { LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish },
+            new[] { LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish, LevelProperties.Pirate.Pattern.Peashot }
+        } },
+        { "hard@2", new[] {
             new[] { LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish },
             new[] { LevelProperties.Pirate.Pattern.Shark, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.Squid, LevelProperties.Pirate.Pattern.Peashot, LevelProperties.Pirate.Pattern.DogFish, LevelProperties.Pirate.Pattern.Peashot }
         } }
     };
 
     private static LevelProperties.Pirate.Pattern[][] PirateOrders(Level.Mode mode, int phaseIndex) {
-        string key = RngSpot.ModeKey(mode);
+        string key = RngSpot.ModeKey(mode) + "@" + phaseIndex;
         LevelProperties.Pirate.Pattern[][] orders;
         return PiratePhaseOrders.TryGetValue(key, out orders) ? orders : null;
     }
 
     /// <summary>The phase's two attack orders for a difficulty (used by the runtime
     /// compound pin, which swaps the state's readonly patterns field).</summary>
-    public static LevelProperties.Pirate.Pattern[][] PirateOrdersFor(Level.Mode mode) {
-        return PirateOrders(mode, 1);
+    public static LevelProperties.Pirate.Pattern[][] PirateOrdersFor(Level.Mode mode, int phaseIndex) {
+        return PirateOrders(mode, phaseIndex);
     }
 
     private static RngOption[] PirateListOptions(Level.Mode mode, int phaseIndex) {
