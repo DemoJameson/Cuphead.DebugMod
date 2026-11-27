@@ -126,8 +126,8 @@ internal class DevilPatternSelector : PluginComponent {
     // strings is picked, then a start position inside it (the index is consumed with a
     // pre-increment per attack). The order spot replaces the rolled string - re-rolling
     // the start uniformly over the new list when no first attack is pinned - and the type
-    // spot then places the first attack on the first occurrence of its type, the way the
-    // game's own random start could have landed there.
+    // spot stores the exact position to start from, so duplicate attack types remain
+    // independently selectable.
     [HarmonyPatch(typeof(DevilLevelSittingDevil), nameof(DevilLevelSittingDevil.LevelInit))]
     [HarmonyPostfix]
     public static void PhaseOnePitchforkManipulator(ref DevilLevelSittingDevil __instance) {
@@ -139,18 +139,14 @@ internal class DevilPatternSelector : PluginComponent {
             __instance.pitchforkPattern = lists[order].Split(new[] { ',' });
         }
 
-        int type = RngState.Index(RngSpots.DevilPhase1PitchforkType, Mode, -1, 3, false);
-        if (type >= 0) {
-            // the first occurrence of the pinned attack becomes the next one
-            int pitchforkAttack = type + 4;
-            for (int i = 0; i < __instance.pitchforkPattern.Length; i++) {
-                int parsed;
-                int.TryParse(__instance.pitchforkPattern[i], out parsed);
-                if (parsed == pitchforkAttack) {
-                    __instance.pitchforkPatternIndex = i == 0 ? __instance.pitchforkPattern.Length - 1 : i - 1;
-                    break;
-                }
-            }
+        int start = RngState.Index(RngSpots.DevilPhase1PitchforkType, Mode, -1,
+            __instance.pitchforkPattern.Length, false);
+        if (start >= 0) {
+            // SpawnProjectiles increments before reading, so the previous index makes the
+            // selected entry the first attack (index 0 wraps to the final entry).
+            __instance.pitchforkPatternIndex = start == 0
+                ? __instance.pitchforkPattern.Length - 1
+                : start - 1;
         } else if (order >= 0) {
             // the replaced list can have a different length; keep the start uniform over it
             __instance.pitchforkPatternIndex = UnityEngine.Random.Range(0, __instance.pitchforkPattern.Length);

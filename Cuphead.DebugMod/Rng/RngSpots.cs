@@ -1910,8 +1910,8 @@ internal static class RngSpots {
         return new RngOption[0];
     }
 
-    /// <summary>The attack types present in one order list, in first-appearance order.
-    /// Values match the PitchforkType spot's option values (4=Bouncer, 5=Pinwheel, 6=Ring).</summary>
+    /// <summary>Every entry in one order list, in order. Values are positions in that
+    /// list rather than attack-type IDs, so duplicate types remain separately selectable.</summary>
     public static RngOption[] DevilPitchforkTypeOptions(Level.Mode mode, int orderIndex) {
         try {
             foreach (LevelProperties.Devil.State state in StatesFor(mode)) {
@@ -1922,38 +1922,32 @@ internal static class RngSpots {
                 if (lists == null || orderIndex < 0 || orderIndex >= lists.Length) {
                     return new RngOption[0];
                 }
-                return DistinctPitchforkEntries(lists[orderIndex]);
+                return PitchforkEntries(lists[orderIndex]);
             }
         } catch (Exception) {
         }
         return new RngOption[0];
     }
 
-    private static RngOption[] DistinctPitchforkEntries(string list) {
-        List<RngOption> options = new List<RngOption>();
-        Dictionary<int, bool> seen = new Dictionary<int, bool>();
+    private static RngOption[] PitchforkEntries(string list) {
         string[] entries = list.Split(new[] { ',' });
-        foreach (string entry in entries) {
-            int parsed;
-            if (!int.TryParse(entry.Trim(), out parsed) || parsed < 4 || parsed > 6 || seen.ContainsKey(parsed)) {
-                continue;
-            }
-            seen[parsed] = true;
-            options.Add(new RngOption(PrettyPitchforkEntry(parsed), parsed - 4));
+        string[] labels = new string[entries.Length];
+        for (int i = 0; i < entries.Length; i++) {
+            labels[i] = PrettyPitchforkEntry(entries[i].Trim());
         }
-        return options.ToArray();
+        return NamedOptions(labels);
     }
 
-    private static string PrettyPitchforkEntry(int parsed) {
-        switch (parsed) {
-            case 4:
+    private static string PrettyPitchforkEntry(string inputPattern) {
+        switch (inputPattern) {
+            case "4":
                 return "Bouncer";
-            case 5:
+            case "5":
                 return "Pinwheel";
-            case 6:
+            case "6":
                 return "Ring";
             default:
-                return "#" + parsed;
+                return "#" + inputPattern;
         }
     }
 

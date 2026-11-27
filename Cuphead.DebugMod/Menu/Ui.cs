@@ -101,6 +101,22 @@ internal static class Ui {
         return go;
     }
 
+    public static void PlaceLeft(GameObject go, float leftOffset) {
+        RectTransform rt = Rect(go);
+        rt.anchorMin = new Vector2(0f, 0.5f);
+        rt.anchorMax = new Vector2(0f, 0.5f);
+        rt.pivot = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = new Vector2(leftOffset, 0f);
+    }
+
+    public static void PlaceRight(GameObject go, float rightOffset) {
+        RectTransform rt = Rect(go);
+        rt.anchorMin = new Vector2(1f, 0.5f);
+        rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(1f, 0.5f);
+        rt.anchoredPosition = new Vector2(-rightOffset, 0f);
+    }
+
     /// <summary>Flexible-width label on the left side of a row, stopping `rightReserve` before the right edge.</summary>
     public static Text RowLabel(GameObject row, string text, int size, Color color, float leftPad, float rightReserve) {
         GameObject go = Create("Label", row.transform);

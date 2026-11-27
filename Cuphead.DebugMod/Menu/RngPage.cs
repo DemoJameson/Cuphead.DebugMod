@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -15,7 +15,7 @@ namespace BepInEx.CupheadDebugMod.Menu;
 /// the same on Unity 5.6 and 2017.4.
 /// </summary>
 internal sealed class RngPage {
-    private const float Gap = 6f;
+    private const float Gap = RngCardUi.Gap;
 
     private readonly RectTransform content;
     private readonly Text profileLabel;
@@ -250,30 +250,7 @@ internal sealed class RngPage {
                 continue; // edited inside its primary's compound card
             }
 
-            if (!string.IsNullOrEmpty(spot.CompoundWith)) {
-                RngSpot compoundSecondary = RngSpots.FindForMode(spot.CompoundWith, tab);
-                if (compoundSecondary != null && compoundSecondary.UiFor(tab) == RngUi.Radio) {
-                    continue; // radio mode: this pick has a single option here; the paired index renders standalone below
-                }
-                if (spot.UiFor(tab) == RngUi.IndexedPattern) {
-                    // the indexed-pattern pair: a per-pass pattern pick plus a walked start index
-                    IndexedPatternCard card = new IndexedPatternCard(this, spot, compoundSecondary, tab, compoundSecondary.Label,
-                        options, compoundSecondary.Options(tab),
-                        new PatternCard.SpotBinding(spot, tab), new PatternCard.SpotBinding(compoundSecondary, tab),
-                        new SpotIntBackend(spot, tab), new SpotIntBackend(compoundSecondary, tab), spot.Id);
-                    y = card.Build(content, y);
-                } else if (spot.UiFor(tab) == RngUi.SequenceCompound || (spot.UiFor(tab) == RngUi.Derived && spot.PerEvent)) {
-                    // per-round compounds (the UFO pattern) edit whole-round blocks
-                    CompoundSequenceCard card = new CompoundSequenceCard(this, spot, compoundSecondary, tab, new SpotIntBackend(spot, tab), new SpotIntBackend(compoundSecondary, tab), options, spot.CompoundStartOptions, spot.Id);
-                    y = card.Build(content, y);
-                } else {
-                    y = AddCompoundCard(y, spot);
-                }
-            } else if (spot.Shape == RngShape.Float) {
-                y = AddFloatCard(y, spot);
-            } else {
-                y = AddPoolCard(y, spot, options, spot.Shape == RngShape.StartPool);
-            }
+            y = AddSpotCard(y, spot, options);
 
             if (spot.Id == RngSpots.BaronessMiniboss3) {
                 y = AddMinibossDuplicateWarning(y);
@@ -383,35 +360,54 @@ internal sealed class RngPage {
 
 
     // ------------------------------------------------------------------
-    // StartPool cards
+    // Spot editor dispatch
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// Renders a StartPool or Choice spot as the shared pattern card, editing the spot's
-    /// own profile config (simple mode).
-    /// </summary>
-    private float AddPoolCard(float y, RngSpot spot, RngOption[] options, bool showPreview) {
-        IntSequenceBackend sequenceBackend = SupportsSequences(spot, tab) ? new SpotIntBackend(spot, tab) : null;
-        PatternCard card = new PatternCard(this, spot, options, tab, showPreview, new PatternCard.SpotBinding(spot, tab), sequenceBackend, spot.Id);
-        return card.Build(content, y);
+    private float AddSpotCard(float y, RngSpot spot, RngOption[] options) {
+        return BuildSpotEditor(y, spot, options, spot.Id,
+            s => new PatternCard.SpotBinding(s, tab),
+            s => new SpotIntBackend(s, tab),
+            s => new SpotFloatBackend(s, tab));
     }
 
-    /// <summary>
-    /// Renders a compound spot (an ordered list plus a "where it starts" pick inside it,
-    /// e.g. the pitchfork or the moon-phase star sequences) as one card editing both of
-    /// its spots. The group labels and the start-option builder come from the spot.
-    /// </summary>
-    private float AddCompoundCard(float y, RngSpot spot) {
-        RngSpot secondary = RngSpots.FindForMode(spot.CompoundWith, tab);
-        CompoundCard card = new CompoundCard(
-            this, spot, tab, spot.Options(tab),
-            new PatternCard.SpotBinding(spot, tab),
-            new PatternCard.SpotBinding(secondary, tab),
-            spot.CompoundStartOptions,
-            spot.CompoundPrimaryLabel ?? "Pattern",
-            spot.CompoundSecondaryLabel ?? "Start at",
-            spot.Id);
-        return card.Build(content, y);
+    /// <summary>Builds any spot editor against either the simple profile or a form.
+    /// Adding a new editor shape is a single change here and immediately works in both modes.</summary>
+    private float BuildSpotEditor(float y, RngSpot spot, RngOption[] options, string expansionKey,
+        Func<RngSpot, PatternCard.Binding> binding,
+        Func<RngSpot, IntSequenceBackend> intBackend,
+        Func<RngSpot, FloatSequenceBackend> floatBackend) {
+        if (!string.IsNullOrEmpty(spot.CompoundWith)) {
+            RngSpot secondary = RngSpots.FindForMode(spot.CompoundWith, tab);
+            if (secondary != null && secondary.UiFor(tab) == RngUi.Radio) {
+                return y; // the paired index renders standalone below
+            }
+            if (spot.UiFor(tab) == RngUi.IndexedPattern) {
+                IndexedPatternCard card = new IndexedPatternCard(this, spot, secondary, tab,
+                    secondary.Label, options, secondary.Options(tab),
+                    binding(spot), binding(secondary), intBackend(spot), intBackend(secondary),
+                    expansionKey);
+                return card.Build(content, y);
+            }
+            if (spot.UiFor(tab) == RngUi.SequenceCompound || (spot.UiFor(tab) == RngUi.Derived && spot.PerEvent)) {
+                CompoundSequenceCard card = new CompoundSequenceCard(this, spot, secondary, tab,
+                    intBackend(spot), intBackend(secondary), options, spot.CompoundStartOptions,
+                    expansionKey);
+                return card.Build(content, y);
+            }
+            CompoundCard compound = new CompoundCard(this, spot, tab, options,
+                binding(spot), binding(secondary), spot.CompoundStartOptions,
+                spot.CompoundPrimaryLabel ?? "Pattern",
+                spot.CompoundSecondaryLabel ?? "Start at", expansionKey);
+            return compound.Build(content, y);
+        }
+        if (spot.Shape == RngShape.Float) {
+            FloatCard floatCard = new FloatCard(this, spot, tab, floatBackend(spot), expansionKey);
+            return floatCard.Build(content, y);
+        }
+        IntSequenceBackend sequenceBackend = SupportsSequences(spot, tab) ? intBackend(spot) : null;
+        PatternCard patternCard = new PatternCard(this, spot, options, tab,
+            spot.Shape == RngShape.StartPool, binding(spot), sequenceBackend, expansionKey);
+        return patternCard.Build(content, y);
     }
 
     private static bool SupportsSequences(RngSpot spot, Level.Mode mode) {
@@ -448,126 +444,8 @@ internal sealed class RngPage {
     }
 
     // ------------------------------------------------------------------
-    // Float cards
+    // Pattern cards
     // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Renders a float spot as an expandable card, editing the spot's own profile config
-    /// (simple mode). Active while at least one value in the list is not random.
-    /// </summary>
-    private float AddFloatCard(float y, RngSpot spot) {
-        FloatCard card = new FloatCard(this, spot, tab, new SpotFloatBackend(spot, tab), spot.Id);
-        return card.Build(content, y);
-    }
-
-    // ------------------------------------------------------------------
-    // helpers
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Small type badge at a spot card's right edge, telling the randomness kinds apart at
-    /// a glance: skip-to-start = the random start of a fixed cycle, die = re-rolled
-    /// independently every attack, gem = decided once per fight, stacked list = one ordered
-    /// list picked per fight and then walked, refresh arrow = a fresh cycle start position
-    /// on every round of the attack, shuffle = a fresh sequence and start on every round,
-    /// padlock = a start the game can only roll for part of the list.
-    /// Hovering shows a tooltip with the full explanation.
-    /// </summary>
-    private static float AddSpotBadge(GameObject row, RngSpot spot, float rightOffset) {
-        RngBadgeKind kind = spot.Badge ?? (
-            spot.Shape == RngShape.StartPool ? RngBadgeKind.Start
-            : spot.PerEvent ? RngBadgeKind.PerAttack
-            : RngBadgeKind.Once);
-
-        string hint;
-        Color background;
-        Sprite icon;
-        switch (kind) {
-            case RngBadgeKind.Start:
-                hint = "Random start position - the game rolls where a fixed cycle begins, then repeats it in order.";
-                background = MenuTheme.BadgeStart;
-                icon = UiIcons.StartMark;
-                break;
-            case RngBadgeKind.Order:
-                hint = "The game picks one attack order once per fight and then walks it. Pin an order, and optionally which attack comes first inside it.";
-                background = MenuTheme.BadgeOrder;
-                icon = UiIcons.OrderList;
-                break;
-            case RngBadgeKind.CyclePerRound:
-                hint = "A start position inside a fixed cycle, re-rolled on every round of this attack - each round then plays the cycle from there. The single-attack picks (die badge) have no such cycle behind them.";
-                background = MenuTheme.BadgeCycle;
-                icon = UiIcons.CycleRefresh;
-                break;
-            case RngBadgeKind.Sequence:
-                hint = "Every attack round rolls a fresh sequence and its start, then walks it in order. Each block below pins one whole round.";
-                background = MenuTheme.BadgeSequence;
-                icon = UiIcons.Shuffle;
-                break;
-            case RngBadgeKind.Restricted:
-                hint = "Only some entries can be the starting one - the game's roll can never land on the grayed-out ones.";
-                background = MenuTheme.BadgeRestricted;
-                icon = UiIcons.LockClosed;
-                break;
-            case RngBadgeKind.IndexedPattern:
-                hint = "Every pass re-rolls which pattern governs the turns, while the position inside it is picked once and then walked.";
-                background = MenuTheme.BadgeIndexedPattern;
-                icon = UiIcons.IndexedPattern;
-                break;
-            case RngBadgeKind.PerAttack:
-                hint = "Rolled independently every time this attack fires. A plan of steps can be forced before natural randomness resumes.";
-                background = MenuTheme.BadgePerAttack;
-                icon = UiIcons.Dice;
-                break;
-            default:
-                hint = "Decided once per fight.";
-                background = MenuTheme.BadgeOnce;
-                icon = UiIcons.Gem;
-                break;
-        }
-
-        GameObject badge = Ui.Create("Badge", row.transform);
-        RectTransform badgeRect = Ui.Rect(badge);
-        badgeRect.anchorMin = new Vector2(1f, 0.5f);
-        badgeRect.anchorMax = new Vector2(1f, 0.5f);
-        badgeRect.pivot = new Vector2(1f, 0.5f);
-        badgeRect.anchoredPosition = new Vector2(-rightOffset, 0f);
-        badgeRect.sizeDelta = new Vector2(MenuTheme.BadgeSize, MenuTheme.BadgeSize);
-        Image badgeImage = Ui.Panel(badge, background);
-        badgeImage.raycastTarget = true;
-        UiTooltip tooltip = badge.AddComponent<UiTooltip>();
-        tooltip.HintText = hint;
-
-        GameObject iconGo = Ui.Create("Icon", badge.transform);
-        RectTransform iconRect = Ui.Rect(iconGo);
-        iconRect.anchorMin = new Vector2(0.5f, 0.5f);
-        iconRect.anchorMax = new Vector2(0.5f, 0.5f);
-        iconRect.pivot = new Vector2(0.5f, 0.5f);
-        float iconSize = MenuTheme.BadgeSize - 8f;
-        iconRect.sizeDelta = new Vector2(iconSize, iconSize);
-        Image iconImage = iconGo.AddComponent<Image>();
-        iconImage.sprite = icon;
-        iconImage.color = MenuTheme.Text;
-        iconImage.raycastTarget = false;
-
-        return MenuTheme.BadgeSize;
-    }
-
-    private static void PlaceRight(GameObject go, float rightOffset) {
-        RectTransform rt = Ui.Rect(go);
-        rt.anchorMin = new Vector2(1f, 0.5f);
-        rt.anchorMax = new Vector2(1f, 0.5f);
-        rt.pivot = new Vector2(1f, 0.5f);
-        rt.anchoredPosition = new Vector2(-rightOffset, 0f);
-    }
-
-    private static void PlaceLeft(GameObject go, float leftOffset) {
-        RectTransform rt = Ui.Rect(go);
-        rt.anchorMin = new Vector2(0f, 0.5f);
-        rt.anchorMax = new Vector2(0f, 0.5f);
-        rt.pivot = new Vector2(0f, 0.5f);
-        rt.anchoredPosition = new Vector2(leftOffset, 0f);
-    }
-
     /// <summary>
     /// The pattern-spot UI shared by both modes: random by default, or one forced value.
     /// Options are always clickable - selecting one pins it (in simple mode via the spot's
@@ -688,28 +566,14 @@ internal sealed class RngPage {
         }
 
         public float Build(RectTransform content, float y) {
-                    bool isConfigured = SupportsSequence ? sequenceBackend.IsConfigured() : binding.IsConfigured();
-            bool isExpanded = page.expanded.Contains(expansionKey);
+            bool isConfigured = SupportsSequence ? sequenceBackend.IsConfigured() : binding.IsConfigured();
+            y = RngCardUi.Begin(content, page.expanded, expansionKey, y, spot, isConfigured,
+                page.Refresh,
+                SupportsPlan ? (Action)(() => SequenceUi.AppendChoiceStep(sequenceBackend, options, page.Refresh)) : null,
+                hint: spot.Hint);
 
-            GameObject header = BuildCardHeader(
-                content, expansionKey, y, spot, isExpanded, isConfigured,
-                () => {
-                    if (isExpanded) {
-                        page.expanded.Remove(expansionKey);
-                    } else {
-                        page.expanded.Add(expansionKey);
-                    }
-                    page.Refresh();
-                },
-                SupportsPlan ? (Action)(() => SequenceUi.AppendChoiceStep(sequenceBackend, options, page.Refresh)) : null);
-
-            y += MenuTheme.RowHeight;
-            if (!isExpanded) {
-                return y + Gap;
-            }
-
-            if (!string.IsNullOrEmpty(spot.Hint)) {
-                y = AddHintRow(content, expansionKey, spot.Hint, y);
+            if (!page.expanded.Contains(expansionKey)) {
+                return y;
             }
 
             if (SupportsSequence) {
@@ -771,64 +635,32 @@ internal sealed class RngPage {
                 int captured = block;
 
                 Color background = block % 2 == 0 ? MenuTheme.RowBg : MenuTheme.RowBgAlt;
-                GameObject head = Ui.Row(content, "Card_" + blockKey + "_Head", background, y, 34f);
-
-                GameObject expand = Ui.TextButton(head.transform, "Expand", expanded ? "-" : "+", 28f, 28f, () => {
-                    if (page.expanded.Contains(blockKey)) {
-                        page.expanded.Remove(blockKey);
-                    } else {
-                        page.expanded.Add(blockKey);
-                    }
-                    page.Refresh();
-                }, MenuTheme.FontSizeButton);
-                RectTransform expandRect = Ui.Rect(expand);
-                expandRect.anchorMin = new Vector2(0f, 0.5f);
-                expandRect.anchorMax = new Vector2(0f, 0.5f);
-                expandRect.pivot = new Vector2(0f, 0.5f);
-                expandRect.anchoredPosition = new Vector2(6f, 0f);
-
                 string summary = value >= 0 && value < options.Length ? options[value].Label : "Random";
-                GameObject summaryGo = Ui.Create("Summary", head.transform);
-                RectTransform summaryRect = Ui.Rect(summaryGo);
-                summaryRect.anchorMin = new Vector2(0f, 0.5f);
-                summaryRect.anchorMax = new Vector2(1f, 0.5f);
-                summaryRect.pivot = new Vector2(0f, 0.5f);
-                summaryRect.offsetMin = new Vector2(40f, 0f);
-                summaryRect.offsetMax = new Vector2(isLast ? -180f : -40f, 0f);
-                Ui.Label(summaryGo, (block == 0 ? "Every round: " : "Round " + (block + 1) + ": ") + summary, MenuTheme.FontSizeSmall, value >= 0 ? MenuTheme.Text : MenuTheme.TextDim, TextAnchor.MiddleLeft);
-
-                if (isLast) {
-                    UiCheck loopCheck = UiCheck.Create(head.transform, "Loop", MenuTheme.CheckSize, sequenceBackend.GetLoop(), on => {
-                        sequenceBackend.Write(sequenceBackend.HasPin() ? sequenceBackend.GetPin() : (int?)null, sequenceBackend.GetSteps(), on);
+                y = RngCardUi.BuildBlockHeader(content, blockKey, y, background, expanded,
+                    (block == 0 ? "Every round: " : "Round " + (block + 1) + ": ") + summary,
+                    value < 0, isLast, sequenceBackend.GetLoop(),
+                    () => {
+                        if (page.expanded.Contains(blockKey)) {
+                            page.expanded.Remove(blockKey);
+                        } else {
+                            page.expanded.Add(blockKey);
+                        }
                         page.Refresh();
-                    });
-                    RectTransform loopRect = Ui.Rect(loopCheck.Root);
-                    loopRect.anchorMin = new Vector2(1f, 0.5f);
-                    loopRect.anchorMax = new Vector2(1f, 0.5f);
-                    loopRect.pivot = new Vector2(1f, 0.5f);
-                    loopRect.anchoredPosition = new Vector2(-46f, 0f);
-                    SequenceUi.PlaceRightLabel(head, "RepeatLabel", "Repeat?", 82f, 90f);
-                }
+                    },
+                    on => {
+                        sequenceBackend.Write(sequenceBackend.HasPin() ? sequenceBackend.GetPin() : (int?)null,
+                            sequenceBackend.GetSteps(), on);
+                        page.Refresh();
+                    },
+                    block > 0, () => RemoveRadioBlock(captured));
 
-                if (block > 0) {
-                    GameObject remove = Ui.TextButton(head.transform, "Remove", "x", 28f, 28f, () => RemoveRadioBlock(captured), MenuTheme.FontSizeSmall);                    RectTransform removeRect = Ui.Rect(remove);
-                    removeRect.anchorMin = new Vector2(1f, 0.5f);
-                    removeRect.anchorMax = new Vector2(1f, 0.5f);
-                    removeRect.pivot = new Vector2(1f, 0.5f);
-                    removeRect.anchoredPosition = new Vector2(-10f, 0f);
-                }
-
-                y += 34f + 2f;
                 if (!expanded) {
                     continue;
                 }
 
                 // the cycle as a radio list: "Random" plus one row per entry in order
-                y = AddRadioRow(content, blockKey, 0, "Random", -1, value, picked => SetRadioBlock(captured, picked), y);
-                float[] radioColumnWidths = MeasureColumnWidths(content, options);
-                for (int i = 0; i < options.Length; i++) {
-                    y = AddRadioRowCore(content, blockKey, i + 1, options[i].Columns, radioColumnWidths, options[i].Label, options[i].Value, value, picked => SetRadioBlock(captured, picked), y, options[i].Selectable);
-                }
+                y = RngCardUi.AddRadioRow(content, blockKey, 0, "Random", -1, value, picked => SetRadioBlock(captured, picked), y);
+                y = RngCardUi.AddRadioOptions(content, blockKey, options, value, picked => SetRadioBlock(captured, picked), y);
                 y += 4f;
             }
 
@@ -899,61 +731,13 @@ internal sealed class RngPage {
                 y += 28f;
             }
 
-            float[] columnWidths = MeasureColumnWidths(content, options);
-            for (int i = 0; i < options.Length; i++) {
-                // display-only rows (the game's roll can never land there) render dimmed
-                // and ignore clicks - handled inside the shared radio row
-                int index = i;
-                y = AddRadioRowCore(content, expansionKey, i, options[i].Columns, columnWidths, options[i].Label, i, selected, picked => {
-                    binding.Set(picked);
-                    page.Refresh();
-                }, y, options[i].Selectable);
-            }
+            y = RngCardUi.AddRadioOptions(content, expansionKey, options, selected, picked => {
+                binding.Set(picked);
+                page.Refresh();
+            }, y, false);
 
             return y;
         }
-    }
-
-    /// <summary>
-    /// The shared card header: expand toggle, spot label, type badge and the optional +
-    /// button that appends a sequence step. Used by the pattern cards and the float cards
-    /// alike so both card kinds stay visually identical.
-    /// </summary>
-    private static GameObject BuildCardHeader(RectTransform content, string key, float y, RngSpot spot, bool isExpanded, bool isConfigured, Action toggleExpand, Action addStep, string titleOverride = null) {
-        GameObject header = Ui.Row(content, "Card_" + key, MenuTheme.CardBg, y, MenuTheme.RowHeight);
-
-        GameObject expand = Ui.TextButton(header.transform, "Expand", isExpanded ? "-" : "+", MenuTheme.ControlSize, MenuTheme.ControlSize, toggleExpand, MenuTheme.FontSizeButton);
-        RectTransform expandRect = Ui.Rect(expand);
-        expandRect.anchorMin = new Vector2(0f, 0.5f);
-        expandRect.anchorMax = new Vector2(0f, 0.5f);
-        expandRect.pivot = new Vector2(0f, 0.5f);
-        expandRect.anchoredPosition = new Vector2(6f, 0f);
-
-        // the badge hugs the right edge; the + sits left of it when the spot builds steps
-        float badgeRight = MenuTheme.Padding;
-        float badgeWidth = AddSpotBadge(header, spot, badgeRight);
-        float labelRight = badgeRight + badgeWidth + 8f;
-        if (addStep != null) {
-            labelRight += MenuTheme.ControlSize + 10f;
-            SequenceUi.AddHeaderPlusButton(header, addStep, badgeRight + badgeWidth + 8f);
-        }
-
-        GameObject headerLabelGo = Ui.Create("Label", header.transform);
-        RectTransform headerLabelRect = Ui.Rect(headerLabelGo);
-        headerLabelRect.anchorMin = new Vector2(0f, 0.5f);
-        headerLabelRect.anchorMax = new Vector2(1f, 0.5f);
-        headerLabelRect.pivot = new Vector2(0f, 0.5f);
-        headerLabelRect.offsetMin = new Vector2(40f, 0f);
-        headerLabelRect.offsetMax = new Vector2(-labelRight, 0f);
-        Ui.Label(headerLabelGo, (titleOverride ?? spot.Label) + RandomSuffix(isConfigured), MenuTheme.FontSizeLabel, isConfigured ? MenuTheme.Text : MenuTheme.TextDim, TextAnchor.MiddleLeft);
-
-        return header;
-    }
-
-    private static string RandomSuffix(bool isConfigured) {
-        // a drawn form is authoritative: an unpinned spot is naturally random, leftover
-        // spot configs do not leak in, so there is no inheritance to surface
-        return isConfigured ? "" : "  (Random)";
     }
 
     /// <summary>
@@ -980,27 +764,11 @@ internal sealed class RngPage {
         public float Build(RectTransform content, float y) {
             RngFloatRange range = spot.FloatRange(mode);
             bool isConfigured = IsConfigured();
-            bool isExpanded = page.expanded.Contains(expansionKey);
-
-            GameObject header = BuildCardHeader(
-                content, expansionKey, y, spot, isExpanded, isConfigured,
-                () => {
-                    if (isExpanded) {
-                        page.expanded.Remove(expansionKey);
-                    } else {
-                        page.expanded.Add(expansionKey);
-                    }
-                    page.Refresh();
-                },
-                () => SequenceUi.AppendFloatStep(backend, range, page.Refresh));
-
-            y += MenuTheme.RowHeight;
-            if (!isExpanded) {
-                return y + Gap;
-            }
-
-            if (!string.IsNullOrEmpty(spot.Hint)) {
-                y = AddHintRow(content, expansionKey, spot.Hint, y);
+            y = RngCardUi.Begin(content, page.expanded, expansionKey, y, spot, isConfigured,
+                page.Refresh, () => SequenceUi.AppendFloatStep(backend, range, page.Refresh),
+                hint: spot.Hint);
+            if (!page.expanded.Contains(expansionKey)) {
+                return y;
             }
 
             y = SequenceUi.BuildFloatFirstRow(content, "Card_" + expansionKey, 0, backend, range, page.Refresh, y, page.ContentWidth);
@@ -1018,132 +786,6 @@ internal sealed class RngPage {
             }
             return false;
         }
-    }
-
-    /// <summary>Small caption naming one group inside a card body.</summary>
-    private static float AddGroupLabel(RectTransform content, string key, string label, float y) {
-        GameObject row = Ui.Row(content, "Group_" + key, MenuTheme.CardBg, y, 30f);
-        Ui.RowLabel(row, label, MenuTheme.FontSizeSmall, MenuTheme.TextDim, 40f, 0f);
-        return y + 30f;
-    }
-
-    /// <summary>One hint row under a card header. Grows with its text: long descriptions
-    /// wrap to any number of lines, measured via the label's preferred height.</summary>
-    private static float AddHintRow(RectTransform content, string key, string hint, float y) {
-        GameObject hintRow = Ui.Row(content, "Card_" + key + "_Hint", MenuTheme.CardBg, y, 30f);
-        Text hintText = Ui.RowLabel(hintRow, hint, MenuTheme.FontSizeSmall, MenuTheme.TextDim, 40f, 12f);
-
-        float height = Mathf.Max(30f, hintText.preferredHeight + 12f);
-        Ui.Rect(hintRow).sizeDelta = new Vector2(0f, height);
-        return y + height;
-    }
-
-    /// <summary>One radio row. Rows whose option is not selectable render dimmed and
-    /// ignore clicks - the game's starting roll can never land on them. Options with
-    /// column texts render each column as its own centered text in a measured-width rect
-    /// hugging the left edge (separated by "/"), so columns line up across rows in any
-    /// font.</summary>
-    private static float AddRadioRow(RectTransform content, string key, int rowIndex, string label, int value, int selected, Action<int> onSelect, float y, bool selectable = true) {
-        return AddRadioRowCore(content, key, rowIndex, null, null, label, value, selected, onSelect, y, selectable);
-    }
-
-    private static float AddRadioRowCore(RectTransform content, string key, int rowIndex, string[] columns, float[] columnWidths, string label, int value, int selected, Action<int> onSelect, float y, bool selectable) {
-        GameObject row = Ui.Row(content, "Card_" + key + "_Opt" + rowIndex, rowIndex % 2 == 0 ? MenuTheme.RowBg : MenuTheme.RowBgAlt, y, 40f);
-        int captured = value;
-
-        UiCheck check = UiCheck.Create(row.transform, "Select", MenuTheme.CheckSize, selected == value, on => {
-            if (onSelect != null) {
-                onSelect(on ? captured : -1);
-            }
-        });
-        if (!selectable) {
-            check.SetInteractable(false);
-        }
-        RectTransform checkRect = Ui.Rect(check.Root);
-        checkRect.anchorMin = new Vector2(0f, 0.5f);
-        checkRect.anchorMax = new Vector2(0f, 0.5f);
-        checkRect.pivot = new Vector2(0f, 0.5f);
-        checkRect.anchoredPosition = new Vector2(12f, 0f);
-
-        GameObject labelGo = Ui.Create("OptLabel", row.transform);
-        RectTransform labelRect = Ui.Rect(labelGo);
-        labelRect.anchorMin = new Vector2(0f, 0.5f);
-        labelRect.anchorMax = new Vector2(1f, 0.5f);
-        labelRect.pivot = new Vector2(0f, 0.5f);
-        labelRect.offsetMin = new Vector2(46f, 0f);
-        labelRect.offsetMax = new Vector2(-MenuTheme.Padding, 0f);
-
-        Color labelColor = selectable ? MenuTheme.Text : MenuTheme.TextDim;
-        if (columns != null && columnWidths != null && columns.Length > 1) {
-            // each column is its own text centered in a measured-width rect hugging the
-            // left edge; the separators sit at the same position on every row regardless
-            // of the font's character widths
-            float x = 0f;
-            for (int c = 0; c < columns.Length; c++) {
-                float columnWidth = c < columnWidths.Length ? columnWidths[c] : 60f;
-                GameObject columnGo = Ui.Create("Col" + c, labelGo.transform);
-                RectTransform columnRect = Ui.Rect(columnGo);
-                columnRect.anchorMin = new Vector2(0f, 0.5f);
-                columnRect.anchorMax = new Vector2(0f, 0.5f);
-                columnRect.pivot = new Vector2(0.5f, 0.5f);
-                columnRect.sizeDelta = new Vector2(columnWidth, labelRect.rect.height);
-                columnRect.anchoredPosition = new Vector2(x + columnWidth / 2f, 0f);
-                Ui.Label(columnGo, columns[c], MenuTheme.FontSizeLabel, labelColor, TextAnchor.MiddleCenter);
-                x += columnWidth;
-
-                if (c < columns.Length - 1) {
-                    GameObject separatorGo = Ui.Create("Sep" + c, labelGo.transform);
-                    RectTransform separatorRect = Ui.Rect(separatorGo);
-                    separatorRect.anchorMin = new Vector2(0f, 0.5f);
-                    separatorRect.anchorMax = new Vector2(0f, 0.5f);
-                    separatorRect.pivot = new Vector2(0.5f, 0.5f);
-                    separatorRect.sizeDelta = new Vector2(MenuTheme.RadioSeparatorWidth, labelRect.rect.height);
-                    separatorRect.anchoredPosition = new Vector2(x + MenuTheme.RadioSeparatorWidth / 2f, 0f);
-                    Ui.Label(separatorGo, "/", MenuTheme.FontSizeLabel, MenuTheme.TextDim, TextAnchor.MiddleCenter);
-                    x += MenuTheme.RadioSeparatorWidth;
-                }
-            }
-        } else {
-            Ui.Label(labelGo, label, MenuTheme.FontSizeLabel, labelColor, TextAnchor.MiddleLeft);
-        }
-
-        return y + 40f + 2f;
-    }
-
-    /// <summary>Pixel width of each column in a multi-column radio label: the widest
-    /// column text of the option set, measured with the menu font plus a little padding.
-    /// Null when the option set has no column labels.</summary>
-    private static float[] MeasureColumnWidths(RectTransform content, RngOption[] options) {
-        int count = 0;
-        foreach (RngOption option in options) {
-            if (option.Columns != null) {
-                count = option.Columns.Length;
-                break;
-            }
-        }
-        if (count == 0) {
-            return null;
-        }
-
-        GameObject measurerGo = Ui.Create("ColumnMeasure", content);
-        Text measurer = Ui.Label(measurerGo, string.Empty, MenuTheme.FontSizeLabel, Color.white, TextAnchor.MiddleLeft);
-        measurer.horizontalOverflow = HorizontalWrapMode.Overflow;
-        float[] widths = new float[count];
-        foreach (RngOption option in options) {
-            if (option.Columns == null) {
-                continue;
-            }
-            for (int c = 0; c < count && c < option.Columns.Length; c++) {
-                measurer.text = option.Columns[c];
-                widths[c] = Mathf.Max(widths[c], measurer.preferredWidth);
-            }
-        }
-        UnityEngine.Object.DestroyImmediate(measurerGo);
-
-        for (int c = 0; c < count; c++) {
-            widths[c] += 8f;
-        }
-        return widths;
     }
 
     /// <summary>
@@ -1180,27 +822,10 @@ internal sealed class RngPage {
 
         public float Build(RectTransform content, float y) {
             bool isConfigured = orderBinding.IsConfigured() || typeBinding.IsConfigured();
-            bool isExpanded = page.expanded.Contains(expansionKey);
-
-            GameObject header = BuildCardHeader(
-                content, expansionKey, y, primary, isExpanded, isConfigured,
-                () => {
-                    if (isExpanded) {
-                        page.expanded.Remove(expansionKey);
-                    } else {
-                        page.expanded.Add(expansionKey);
-                    }
-                    page.Refresh();
-                },
-                null);
-
-            y += MenuTheme.RowHeight;
-            if (!isExpanded) {
-                return y + Gap;
-            }
-
-            if (!string.IsNullOrEmpty(primary.Hint)) {
-                y = AddHintRow(content, expansionKey, primary.Hint, y);
+            y = RngCardUi.Begin(content, page.expanded, expansionKey, y, primary, isConfigured,
+                page.Refresh, hint: primary.Hint);
+            if (!page.expanded.Contains(expansionKey)) {
+                return y;
             }
 
             int selectedOrder = orderBinding.Selected();
@@ -1210,48 +835,29 @@ internal sealed class RngPage {
 
             // the order group uses the per-roll selection idiom: arrows with pips and a
             // separate Random checkbox, since the game picks one order independently
-            y = AddGroupLabel(content, expansionKey + "_OrderLabel", primaryGroupLabel, y);
+            y = RngCardUi.AddGroupLabel(content, expansionKey + "_OrderLabel", primaryGroupLabel, y);
             GameObject orderRow = Ui.Row(content, "Card_" + expansionKey + "_OrderCycler", MenuTheme.RowBg, y, 40f);
-            UiCheck orderRandom = UiCheck.Create(orderRow.transform, "Random", MenuTheme.CheckSize, selectedOrder < 0, on => {
+            SequenceUi.AddChoiceControls(orderRow, "Order", orderOptions, selectedOrder, on => {
                 orderBinding.Set(on ? -1 : 0);
                 int pinnedType = typeBinding.Selected();
                 if (on || (pinnedType >= 0 && !OrderContainsType(0, pinnedType))) {
                     typeBinding.Set(-1);
                 }
                 page.Refresh();
-            });
-            RectTransform orderRandomRect = Ui.Rect(orderRandom.Root);
-            orderRandomRect.anchorMin = new Vector2(0f, 0.5f);
-            orderRandomRect.anchorMax = new Vector2(0f, 0.5f);
-            orderRandomRect.pivot = new Vector2(0f, 0.5f);
-            orderRandomRect.anchoredPosition = new Vector2(12f, 0f);
-            Ui.RowLabel(orderRow, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
-
-            string orderLabel = selectedOrder >= 0 && selectedOrder < orderOptions.Length ? orderOptions[selectedOrder].Label : "Random";
-            UiCycle orderCycle = UiCycle.Create(orderRow.transform, "Order", 280f, MenuTheme.ControlSize, orderLabel,
-                () => CycleOrder(-1),
-                () => CycleOrder(+1));
-            RectTransform orderCycleRect = Ui.Rect(orderCycle.Root);
-            orderCycleRect.anchorMin = new Vector2(0f, 0.5f);
-            orderCycleRect.anchorMax = new Vector2(0f, 0.5f);
-            orderCycleRect.pivot = new Vector2(0f, 0.5f);
-            orderCycleRect.anchoredPosition = new Vector2(124f, 0f);
+            }, direction => CycleOrder(direction));
 
             y += 40f;
             y = SequenceUi.BuildChoicePips(content, "Card_" + expansionKey + "_OrderPips", MenuTheme.RowBg, orderOptions, selectedOrder, y);
 
-            y = AddGroupLabel(content, expansionKey + "_TypeLabel", secondaryGroupLabel, y);
+            y = RngCardUi.AddGroupLabel(content, expansionKey + "_TypeLabel", secondaryGroupLabel, y);
             if (selectedOrder < 0) {
                 // no order pinned: the first attack cannot deviate from the game's own roll
-                y = AddRadioRow(content, expansionKey + "_Type", 0, "Random", -1, -1, SelectType, y);
+                y = RngCardUi.AddRadioRow(content, expansionKey + "_Type", 0, "Random", -1, -1, SelectType, y);
             } else {
                 RngOption[] typeOptions = typeOptionsFor(mode, selectedOrder);
                 int selectedType = typeBinding.Selected();
-                y = AddRadioRow(content, expansionKey + "_Type", 0, "Random", -1, selectedType, SelectType, y);
-                float[] typeColumnWidths = MeasureColumnWidths(content, typeOptions);
-                for (int i = 0; i < typeOptions.Length; i++) {
-                    y = AddRadioRowCore(content, expansionKey + "_Type", i + 1, typeOptions[i].Columns, typeColumnWidths, typeOptions[i].Label, typeOptions[i].Value, selectedType, SelectType, y, typeOptions[i].Selectable);
-                }
+                y = RngCardUi.AddRadioRow(content, expansionKey + "_Type", 0, "Random", -1, selectedType, SelectType, y);
+                y = RngCardUi.AddRadioOptions(content, expansionKey + "_Type", typeOptions, selectedType, SelectType, y);
             }
 
             return y + Gap;
@@ -1350,38 +956,22 @@ internal sealed class RngPage {
         public float Build(RectTransform content, float y) {
             bool isConfigured = (primaryBackend != null && primaryBackend.IsConfigured())
                 || (secondaryBackend != null && secondaryBackend.IsConfigured());
-            bool isExpanded = page.expanded.Contains(expansionKey);
-
-            GameObject header = BuildCardHeader(
-                content, expansionKey, y, primary, isExpanded, isConfigured,
-                () => {
-                    if (isExpanded) {
-                        page.expanded.Remove(expansionKey);
-                    } else {
-                        page.expanded.Add(expansionKey);
-                    }
-                    page.Refresh();
-                },
+            y = RngCardUi.Begin(content, page.expanded, expansionKey, y, primary, isConfigured,
+                page.Refresh,
                 primaryBackend != null ? (Action)(() => SequenceUi.AppendChoiceStep(primaryBackend, primaryOptions, page.Refresh)) : null,
-                title);
-
-            y += MenuTheme.RowHeight;
-            if (!isExpanded) {
-                return y + Gap;
-            }
-
-            if (!string.IsNullOrEmpty(primary.Hint)) {
-                y = AddHintRow(content, expansionKey, primary.Hint, y);
+                title, primary.Hint);
+            if (!page.expanded.Contains(expansionKey)) {
+                return y;
             }
             if (!string.IsNullOrEmpty(secondary.Hint)) {
-                y = AddHintRow(content, expansionKey + "_Index", secondary.Hint, y);
+                y = RngCardUi.AddHintRow(content, expansionKey + "_Index", secondary.Hint, y);
             }
 
-            y = AddGroupLabel(content, expansionKey + "_PatternLabel", primary.CompoundPrimaryLabel ?? "Pattern String", y);
+            y = RngCardUi.AddGroupLabel(content, expansionKey + "_PatternLabel", primary.CompoundPrimaryLabel ?? "Pattern String", y);
             y = SequenceUi.BuildChoiceStanding(content, "Card_" + expansionKey + "_Pattern", 0, primaryBackend, primaryOptions, page.Refresh, y, true);
             y = SequenceUi.BuildChoiceSteps(content, "Card_" + expansionKey + "_Pattern", 0, primaryBackend, primaryOptions, page.Refresh, y);
 
-            y = AddGroupLabel(content, expansionKey + "_IndexLabel", secondary.CompoundSecondaryLabel ?? "Initial Index", y);
+            y = RngCardUi.AddGroupLabel(content, expansionKey + "_IndexLabel", secondary.CompoundSecondaryLabel ?? "Initial Index", y);
             y = SequenceUi.BuildChoiceStanding(content, "Card_" + expansionKey + "_Index", 1, secondaryBackend, secondaryOptions, page.Refresh, y, false);
 
             return y + Gap;
@@ -1420,27 +1010,10 @@ internal sealed class RngPage {
 
         public float Build(RectTransform content, float y) {
             bool isConfigured = primaryBackend.IsConfigured() || secondaryBackend.IsConfigured();
-            bool isExpanded = page.expanded.Contains(expansionKey);
-
-            GameObject header = BuildCardHeader(
-                content, expansionKey, y, primary, isExpanded, isConfigured,
-                () => {
-                    if (isExpanded) {
-                        page.expanded.Remove(expansionKey);
-                    } else {
-                        page.expanded.Add(expansionKey);
-                    }
-                    page.Refresh();
-                },
-                AppendBlock);
-
-            y += MenuTheme.RowHeight;
-            if (!isExpanded) {
-                return y + Gap;
-            }
-
-            if (!string.IsNullOrEmpty(primary.Hint)) {
-                y = AddHintRow(content, expansionKey, primary.Hint, y);
+            y = RngCardUi.Begin(content, page.expanded, expansionKey, y, primary, isConfigured,
+                page.Refresh, AppendBlock, hint: primary.Hint);
+            if (!page.expanded.Contains(expansionKey)) {
+                return y;
             }
 
             int blockCount = 1 + primaryBackend.GetSteps().Count;
@@ -1462,22 +1035,6 @@ internal sealed class RngPage {
             int captured = block;
 
             Color background = block % 2 == 0 ? MenuTheme.RowBg : MenuTheme.RowBgAlt;
-            GameObject header = Ui.Row(content, "Card_" + blockKey + "_Head", background, y, 34f);
-
-            GameObject expand = Ui.TextButton(header.transform, "Expand", expanded ? "-" : "+", 28f, 28f, () => {
-                if (page.expanded.Contains(blockKey)) {
-                    page.expanded.Remove(blockKey);
-                } else {
-                    page.expanded.Add(blockKey);
-                }
-                page.Refresh();
-            }, MenuTheme.FontSizeButton);
-            RectTransform expandRect = Ui.Rect(expand);
-            expandRect.anchorMin = new Vector2(0f, 0.5f);
-            expandRect.anchorMax = new Vector2(0f, 0.5f);
-            expandRect.pivot = new Vector2(0f, 0.5f);
-            expandRect.anchoredPosition = new Vector2(6f, 0f);
-
             string summary;
             if (primaryRandom) {
                 summary = "Random";
@@ -1485,80 +1042,45 @@ internal sealed class RngPage {
                 string primaryLabel = primaryValue >= 0 && primaryValue < primaryOptions.Length ? primaryOptions[primaryValue].Label : "#" + (primaryValue + 1);
                 summary = primaryLabel + " - " + SecondaryLabel(secondaryValue, primaryValue);
             }
-            GameObject summaryGo = Ui.Create("Summary", header.transform);
-            RectTransform summaryRect = Ui.Rect(summaryGo);
-            summaryRect.anchorMin = new Vector2(0f, 0.5f);
-            summaryRect.anchorMax = new Vector2(1f, 0.5f);
-            summaryRect.pivot = new Vector2(0f, 0.5f);
-            summaryRect.offsetMin = new Vector2(40f, 0f);
-            summaryRect.offsetMax = new Vector2(isLast ? -180f : -40f, 0f);
-            Ui.Label(summaryGo, "Round " + (block + 1) + ": " + summary, MenuTheme.FontSizeSmall, primaryRandom ? MenuTheme.TextDim : MenuTheme.Text, TextAnchor.MiddleLeft);
-
-            if (isLast) {
-                UiCheck loopCheck = UiCheck.Create(header.transform, "Loop", MenuTheme.CheckSize, primaryBackend.GetLoop(), on => {
+            y = RngCardUi.BuildBlockHeader(content, blockKey, y, background, expanded,
+                "Round " + (block + 1) + ": " + summary, primaryRandom, isLast,
+                primaryBackend.GetLoop(),
+                () => {
+                    if (page.expanded.Contains(blockKey)) {
+                        page.expanded.Remove(blockKey);
+                    } else {
+                        page.expanded.Add(blockKey);
+                    }
+                    page.Refresh();
+                },
+                on => {
                     primaryBackend.Write(PrimaryWritePin(), primaryBackend.GetSteps(), on);
                     secondaryBackend.Write(SecondaryWritePin(), secondaryBackend.GetSteps(), on);
                     page.Refresh();
-                });
-                RectTransform loopRect = Ui.Rect(loopCheck.Root);
-                loopRect.anchorMin = new Vector2(1f, 0.5f);
-                loopRect.anchorMax = new Vector2(1f, 0.5f);
-                loopRect.pivot = new Vector2(1f, 0.5f);
-                loopRect.anchoredPosition = new Vector2(-46f, 0f);
-                SequenceUi.PlaceRightLabel(header, "RepeatLabel", "Repeat?", 82f, 90f);
-            }
-
-            if (block > 0) {
-                GameObject remove = Ui.TextButton(header.transform, "Remove", "x", 28f, 28f, () => RemoveBlock(captured), MenuTheme.FontSizeSmall);
-                RectTransform removeRect = Ui.Rect(remove);
-                removeRect.anchorMin = new Vector2(1f, 0.5f);
-                removeRect.anchorMax = new Vector2(1f, 0.5f);
-                removeRect.pivot = new Vector2(1f, 0.5f);
-                removeRect.anchoredPosition = new Vector2(-10f, 0f);
-            }
-
-            y += 34f + 2f;
+                },
+                block > 0, () => RemoveBlock(captured));
             if (!expanded) {
                 return y;
             }
 
             // pattern part: the cycler with pips, exactly the per-roll selection idiom
-            y = AddGroupLabel(content, blockKey + "_PatternLabel", primary.CompoundPrimaryLabel ?? "Pattern", y);
+            y = RngCardUi.AddGroupLabel(content, blockKey + "_PatternLabel", primary.CompoundPrimaryLabel ?? "Pattern", y);
             GameObject cyclerRow = Ui.Row(content, "Card_" + blockKey + "_Cycler", background, y, 40f);
-            UiCheck randomCheck = UiCheck.Create(cyclerRow.transform, "Random", MenuTheme.CheckSize, primaryRandom, on => {
-                SetBlockPrimary(captured, on ? -1 : 0);
-            });
-            RectTransform randomRect = Ui.Rect(randomCheck.Root);
-            randomRect.anchorMin = new Vector2(0f, 0.5f);
-            randomRect.anchorMax = new Vector2(0f, 0.5f);
-            randomRect.pivot = new Vector2(0f, 0.5f);
-            randomRect.anchoredPosition = new Vector2(12f, 0f);
-            Ui.RowLabel(cyclerRow, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
-
-            string cyclerLabel = !primaryRandom && primaryValue < primaryOptions.Length ? primaryOptions[primaryValue].Label : "Random";
-            UiCycle cycle = UiCycle.Create(cyclerRow.transform, "Pattern", 280f, MenuTheme.ControlSize, cyclerLabel,
-                () => CycleBlockPrimary(captured, -1),
-                () => CycleBlockPrimary(captured, +1));
-            RectTransform cycleRect = Ui.Rect(cycle.Root);
-            cycleRect.anchorMin = new Vector2(0f, 0.5f);
-            cycleRect.anchorMax = new Vector2(0f, 0.5f);
-            cycleRect.pivot = new Vector2(0f, 0.5f);
-            cycleRect.anchoredPosition = new Vector2(124f, 0f);
+            SequenceUi.AddChoiceControls(cyclerRow, "Pattern", primaryOptions, primaryValue,
+                on => SetBlockPrimary(captured, on ? -1 : 0),
+                direction => CycleBlockPrimary(captured, direction));
 
             y += 40f;
             y = SequenceUi.BuildChoicePips(content, "Card_" + blockKey + "_Pips", background, primaryOptions, primaryValue, y);
 
             // starting-UFO part: a plain radio list, locked to random while the pattern is
-            y = AddGroupLabel(content, blockKey + "_StartLabel", secondary.CompoundSecondaryLabel ?? "Start", y);
+            y = RngCardUi.AddGroupLabel(content, blockKey + "_StartLabel", secondary.CompoundSecondaryLabel ?? "Start", y);
             if (primaryRandom) {
-                y = AddRadioRow(content, blockKey, 0, "Random", -1, -1, null, y);
+                y = RngCardUi.AddRadioRow(content, blockKey, 0, "Random", -1, -1, null, y);
             } else {
                 RngOption[] startOptions = startOptionsFor(mode, primaryValue);
-                y = AddRadioRow(content, blockKey, 0, "Random", -1, secondaryValue, value => SetBlockSecondary(captured, value), y);
-                float[] startColumnWidths = MeasureColumnWidths(content, startOptions);
-                for (int i = 0; i < startOptions.Length; i++) {
-                    y = AddRadioRowCore(content, blockKey, i + 1, startOptions[i].Columns, startColumnWidths, startOptions[i].Label, startOptions[i].Value, secondaryValue, value => SetBlockSecondary(captured, value), y, startOptions[i].Selectable);
-                }
+                y = RngCardUi.AddRadioRow(content, blockKey, 0, "Random", -1, secondaryValue, value => SetBlockSecondary(captured, value), y);
+                y = RngCardUi.AddRadioOptions(content, blockKey, startOptions, secondaryValue, value => SetBlockSecondary(captured, value), y);
             }
 
             return y + 4f;
@@ -1841,7 +1363,7 @@ internal sealed class RngPage {
                 }
                 page.Refresh();
             });
-            PlaceLeft(toggle.Root, MenuTheme.Padding + 62f);
+            Ui.PlaceLeft(toggle.Root, MenuTheme.Padding + 62f);
 
             float right = MenuTheme.Padding;
             if (hasForms) {
@@ -1862,7 +1384,7 @@ internal sealed class RngPage {
 
         private GameObject BuildStripButton(GameObject strip, string name, string label, float width, ref float right, Action onClick) {
             GameObject button = Ui.TextButton(strip.transform, name, label, width, 36f, onClick, MenuTheme.FontSizeSmall);
-            PlaceRight(button, right);
+            Ui.PlaceRight(button, right);
             right += width + 6f;
             return button;
         }
@@ -1902,14 +1424,10 @@ internal sealed class RngPage {
             UiCheck enabledCheck = UiCheck.Create(row.transform, "Enabled", MenuTheme.CheckSize, form.Enabled, on => {
                 ToggleFormEnabled(set, captured, on);
             });
-            RectTransform enabledCheckRect = Ui.Rect(enabledCheck.Root);
-            enabledCheckRect.anchorMin = new Vector2(0f, 0.5f);
-            enabledCheckRect.anchorMax = new Vector2(0f, 0.5f);
-            enabledCheckRect.pivot = new Vector2(0f, 0.5f);
-            enabledCheckRect.anchoredPosition = new Vector2(10f, 0f);
+            Ui.PlaceLeft(enabledCheck.Root, 10f);
 
             // only one form may be expanded at a time: expanding this one collapses any other
-            GameObject expand = Ui.TextButton(row.transform, "Expand", isExpanded ? "-" : "+", 32f, 32f, () => {
+            RngCardUi.AddExpandButton(row, isExpanded, () => {
                 if (isExpanded) {
                     page.expandedForms.Remove(setKey + ":" + index);
                 } else {
@@ -1917,12 +1435,7 @@ internal sealed class RngPage {
                     page.expandedForms.Add(setKey + ":" + index);
                 }
                 page.Refresh();
-            }, MenuTheme.FontSizeButton);
-            RectTransform expandRect = Ui.Rect(expand);
-            expandRect.anchorMin = new Vector2(0f, 0.5f);
-            expandRect.anchorMax = new Vector2(0f, 0.5f);
-            expandRect.pivot = new Vector2(0f, 0.5f);
-            expandRect.anchoredPosition = new Vector2(44f, 15f);
+            }, 32f, 44f, 15f);
 
             GameObject nameGo = Ui.Create("Name", row.transform);
             RectTransform nameRect = Ui.Rect(nameGo);
@@ -1957,14 +1470,14 @@ internal sealed class RngPage {
                 isLocked => {
                     page.lockStates[lockKey] = isLocked;
                 });
-            PlaceRight(rowState.Slider.Root, 124f);
+            Ui.PlaceRight(rowState.Slider.Root, 124f);
             rowState.Slider.SetGrayed(!form.Enabled);
 
             GameObject copy = Ui.TextButton(row.transform, "Duplicate", "copy", 64f, 32f, () => DuplicateForm(set, index), MenuTheme.FontSizeSmall);
-            PlaceRight(copy, 56f);
+            Ui.PlaceRight(copy, 56f);
 
             GameObject delete = Ui.TextButton(row.transform, "Delete", "x", 32f, 32f, () => DeleteForm(set, index), MenuTheme.FontSizeSmall);
-            PlaceRight(delete, 12f);
+            Ui.PlaceRight(delete, 12f);
 
             if (!form.Enabled) {
                 nameLabel.color = MenuTheme.TextDim;
@@ -2039,51 +1552,11 @@ internal sealed class RngPage {
                     continue; // edited inside its primary's compound card
                 }
 
-                if (!string.IsNullOrEmpty(spot.CompoundWith)) {
-                    // one card for the compound spot and its secondary, both bound to this form
-                    RngSpot secondary = RngSpots.FindForMode(spot.CompoundWith, mode);
-                    if (secondary != null && secondary.UiFor(mode) == RngUi.Radio) {
-                        continue; // radio mode: this pick is trivial here; the paired index renders standalone below
-                    }
-                    if (spot.UiFor(mode) == RngUi.IndexedPattern) {
-                        IndexedPatternCard card = new IndexedPatternCard(page, spot, secondary, mode, secondary.Label,
-                            options, secondary.Options(mode),
-                            new PatternCard.FormBinding(stageId, mode, formIndex, spot),
-                            new PatternCard.FormBinding(stageId, mode, formIndex, secondary),
-                            new FormIntBackend(stageId, mode, formIndex, spot),
-                            new FormIntBackend(stageId, mode, formIndex, secondary),
-                            "form:" + setKey + ":" + formIndex + ":" + spot.Id);
-                        y = card.Build(content, y);
-                    } else if (spot.UiFor(mode) == RngUi.SequenceCompound || (spot.UiFor(mode) == RngUi.Derived && spot.PerEvent)) {
-                        CompoundSequenceCard card = new CompoundSequenceCard(page, spot, secondary, mode, new FormIntBackend(stageId, mode, formIndex, spot), new FormIntBackend(stageId, mode, formIndex, secondary), options, spot.CompoundStartOptions, "form:" + setKey + ":" + formIndex + ":" + spot.Id);
-                        y = card.Build(content, y);
-                    } else {
-                        CompoundCard card = new CompoundCard(
-                            page, spot, mode, options,
-                            new PatternCard.FormBinding(stageId, mode, formIndex, spot),
-                            new PatternCard.FormBinding(stageId, mode, formIndex, secondary),
-                            spot.CompoundStartOptions,
-                            spot.CompoundPrimaryLabel ?? "Pattern",
-                            spot.CompoundSecondaryLabel ?? "Start at",
-                            "form:" + setKey + ":" + formIndex + ":" + spot.Id);
-                        y = card.Build(content, y);
-                    }
-                } else if (spot.Shape == RngShape.Float) {
-                    // identical to the simple-mode float card: random, pinned values or a
-                    // sequence stored inside this form
-                    FormFloatBackend floatBackend = new FormFloatBackend(stageId, mode, formIndex, spot);
-                    FloatCard card = new FloatCard(page, spot, mode, floatBackend, "form:" + setKey + ":" + formIndex + ":" + spot.Id);
-                    y = card.Build(content, y);
-                } else {
-                    // the exact same pattern card the simple mode renders, bound to this form
-                    IntSequenceBackend sequenceBackend = SupportsSequences(spot, mode) ? new FormIntBackend(stageId, mode, formIndex, spot) : null;
-                    PatternCard card = new PatternCard(
-                        page, spot, options, mode, spot.Shape == RngShape.StartPool,
-                        new PatternCard.FormBinding(stageId, mode, formIndex, spot),
-                        sequenceBackend,
-                        "form:" + setKey + ":" + formIndex + ":" + spot.Id);
-                    y = card.Build(content, y);
-                }
+                string expansionKey = "form:" + setKey + ":" + formIndex + ":" + spot.Id;
+                y = page.BuildSpotEditor(y, spot, options, expansionKey,
+                    s => new PatternCard.FormBinding(stageId, mode, formIndex, s),
+                    s => new FormIntBackend(stageId, mode, formIndex, s),
+                    s => new FormFloatBackend(stageId, mode, formIndex, s));
             }
 
             return y + Gap;

@@ -273,7 +273,7 @@ internal static class SequenceUi {
                 refresh();
             },
             null);
-        Place(slider.Root, placeOffset);
+        Ui.PlaceRight(slider.Root, placeOffset);
         return slider;
     }
 
@@ -281,16 +281,46 @@ internal static class SequenceUi {
     /// loop checkbox on slider and cycler rows).</summary>
     public static Text PlaceRightLabel(GameObject row, string name, string text, float rightOffset, float width) {
         GameObject go = Ui.Create(name, row.transform);
+        Ui.PlaceRight(go, rightOffset);
         RectTransform rt = Ui.Rect(go);
-        rt.anchorMin = new Vector2(1f, 0.5f);
-        rt.anchorMax = new Vector2(1f, 0.5f);
-        rt.pivot = new Vector2(1f, 0.5f);
-        rt.anchoredPosition = new Vector2(-rightOffset, 0f);
         rt.sizeDelta = new Vector2(width, 24f);
         Text label = Ui.Label(go, text, MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleRight);
         // never wrap - the caption must stay on one line next to its checkbox
         label.horizontalOverflow = HorizontalWrapMode.Overflow;
         return label;
+    }
+
+    public static UiCheck AddRandomCheckbox(GameObject row, bool isRandom, Action<bool> onChanged) {
+        UiCheck check = UiCheck.Create(row.transform, "Random", MenuTheme.CheckSize, isRandom, onChanged);
+        Ui.PlaceLeft(check.Root, 12f);
+        Ui.RowLabel(row, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
+        return check;
+    }
+
+    public static UiCheck AddLoopCheckbox(GameObject row, bool loop, Action<bool> onChanged) {
+        UiCheck check = UiCheck.Create(row.transform, "Loop", MenuTheme.CheckSize, loop, onChanged);
+        Ui.PlaceRight(check.Root, 46f);
+        PlaceRightLabel(row, "RepeatLabel", "Repeat?", 82f, 90f);
+        return check;
+    }
+
+    public static GameObject AddRemoveButton(GameObject row, Action onClick, float size = 32f, float rightOffset = 4f) {
+        GameObject button = Ui.TextButton(row.transform, "Remove", "x", size, size,
+            onClick, MenuTheme.FontSizeSmall);
+        Ui.PlaceRight(button, rightOffset);
+        return button;
+    }
+
+    /// <summary>The shared independently-rolled choice row: Random checkbox plus cycler.
+    /// The caller owns the write/cycle behavior; this only builds the controls.</summary>
+    public static UiCycle AddChoiceControls(GameObject row, string name, RngOption[] options,
+        int selected, Action<bool> onRandom, Action<int> onCycle, string labelOverride = null) {
+        AddRandomCheckbox(row, selected < 0, onRandom);
+        string label = labelOverride ?? (selected >= 0 && selected < options.Length ? options[selected].Label : "Random");
+        UiCycle cycle = UiCycle.Create(row.transform, name, 280f, MenuTheme.ControlSize,
+            label, () => onCycle(-1), () => onCycle(+1));
+        Ui.PlaceLeft(cycle.Root, 124f);
+        return cycle;
     }
 
     /// <summary>The first value row of a float spot: slider, a per-value Random checkbox
@@ -306,7 +336,7 @@ internal static class SequenceUi {
         slider.SetGrayed(firstRandom);
 
         // same Random checkbox the sequence steps get: checked = step 1 rolls naturally
-        UiCheck randomCheck = UiCheck.Create(row.transform, "Random", MenuTheme.CheckSize, firstRandom, on => {
+        AddRandomCheckbox(row, firstRandom, on => {
             List<float> current = backend.GetValues();
             if (current.Count == 0) {
                 current.Add(on ? -1f : range.Default);
@@ -316,13 +346,11 @@ internal static class SequenceUi {
             backend.WriteValues(current, backend.GetLoop());
             refresh();
         });
-        PlaceLeft(randomCheck.Root, 12f);
-        Ui.RowLabel(row, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
 
         // with no further steps, this value is the last configuration in play, so its
         // loop checkbox lives right here
         if (values.Count <= 1) {
-            UiCheck loopCheck = UiCheck.Create(row.transform, "Loop", MenuTheme.CheckSize, backend.GetLoop(), on => {
+            AddLoopCheckbox(row, backend.GetLoop(), on => {
                 List<float> current = PaddedFloatValues(backend, range);
                 if (current.Count == 0) {
                     current.Add(range.Default);
@@ -330,8 +358,6 @@ internal static class SequenceUi {
                 backend.WriteValues(current, on);
                 refresh();
             });
-            Place(loopCheck.Root, 46f);
-            PlaceRightLabel(row, "RepeatLabel", "Repeat?", 82f, 90f);
         }
 
         y += 46f;
@@ -353,7 +379,7 @@ internal static class SequenceUi {
             slider.SetGrayed(isRandom);
 
             // per-step random checkbox: checked = this occurrence rolls naturally again
-            UiCheck randomCheck = UiCheck.Create(stepRow.transform, "Random", MenuTheme.CheckSize, isRandom, on => {
+            AddRandomCheckbox(stepRow, isRandom, on => {
                 List<float> current = backend.GetValues();
                 if (captured < current.Count) {
                     current[captured] = on ? -1f : range.Default;
@@ -361,27 +387,22 @@ internal static class SequenceUi {
                 backend.WriteValues(current, backend.GetLoop());
                 refresh();
             });
-            PlaceLeft(randomCheck.Root, 12f);
-            Ui.RowLabel(stepRow, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
 
             if (isLast) {
-                UiCheck loopCheck = UiCheck.Create(stepRow.transform, "Loop", MenuTheme.CheckSize, backend.GetLoop(), on => {
+                AddLoopCheckbox(stepRow, backend.GetLoop(), on => {
                     backend.WriteValues(backend.GetValues(), on);
                     refresh();
                 });
-                Place(loopCheck.Root, 46f);
-                PlaceRightLabel(stepRow, "RepeatLabel", "Repeat?", 82f, 90f);
             }
 
-            GameObject remove = Ui.TextButton(stepRow.transform, "Remove", "x", 32f, 32f, () => {
+            AddRemoveButton(stepRow, () => {
                 List<float> current = backend.GetValues();
                 if (captured < current.Count) {
                     current.RemoveAt(captured);
                 }
                 backend.WriteValues(current, backend.GetLoop());
                 refresh();
-            }, MenuTheme.FontSizeSmall);
-            Place(remove, 4f);
+            });
 
             y += 46f;
         }
@@ -391,7 +412,7 @@ internal static class SequenceUi {
     /// <summary>The generic + button a card header uses to append a sequence step.</summary>
     public static GameObject AddHeaderPlusButton(GameObject header, Action onClick, float placeOffset) {
         GameObject add = Ui.TextButton(header.transform, "AddStep", "+", MenuTheme.ControlSize, MenuTheme.ControlSize, onClick, MenuTheme.FontSizeButton);
-        Place(add, placeOffset);
+        Ui.PlaceRight(add, placeOffset);
         return add;
     }
 
@@ -430,35 +451,23 @@ internal static class SequenceUi {
         GameObject row = Ui.Row(content, key + "_Standing", background, y, 40f);
 
         // separate random checkbox: checked = the game picks naturally on every attack
-        UiCheck randomCheck = UiCheck.Create(row.transform, "Random", MenuTheme.CheckSize, !hasPin, on => {
+        AddChoiceControls(row, "Standing", standingOptions, hasPin ? pin : -1, on => {
             if (on) {
                 backend.Write(null, backend.GetSteps(), backend.GetLoop());
             } else {
                 backend.Write(0, backend.GetSteps(), backend.GetLoop());
             }
             refresh();
-        });
-        PlaceLeft(randomCheck.Root, 12f);
-        Ui.RowLabel(row, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
-
-        // the standing cycler: the forced option while the checkbox is off, "random" while
-        // it is on; clicking an arrow selects (and thereby unchecks the random box)
-        string label = hasPin && pin >= 0 && pin < standingOptions.Length ? standingOptions[pin].Label : "Random";
-        UiCycle cycle = UiCycle.Create(row.transform, "Standing", 280f, MenuTheme.ControlSize, label,
-            () => CycleChoiceStanding(backend, standingOptions, -1, refresh),
-            () => CycleChoiceStanding(backend, standingOptions, +1, refresh));
-        PlaceLeft(cycle.Root, 124f);
+        }, direction => CycleChoiceStanding(backend, standingOptions, direction, refresh));
 
         // with no plan steps, the standing value is the last configuration in play, so its
         // loop checkbox lives right here (hidden for once-per-fight spots - their single
         // roll never reaches a repeat)
         if (showRepeat && hasPin && steps.Count == 0) {
-            UiCheck loopCheck = UiCheck.Create(row.transform, "Loop", MenuTheme.CheckSize, backend.GetLoop(), on => {
+            AddLoopCheckbox(row, backend.GetLoop(), on => {
                 backend.Write(backend.GetPin(), backend.GetSteps(), on);
                 refresh();
             });
-            Place(loopCheck.Root, 46f);
-            PlaceRightLabel(row, "RepeatLabel", "Repeat?", 82f, 90f);
         }
 
         y += 40f;
@@ -496,50 +505,36 @@ internal static class SequenceUi {
             bool isLast = i == steps.Count - 1;
             int captured = i;
             int capturedValue = steps[i];
-            bool isRandom = capturedValue < 0;
             Color background = (paritySeed + i) % 2 == 0 ? MenuTheme.RowBg : MenuTheme.RowBgAlt;
             RngOption[] stepOptions = StepOptions(options, stepMaxIndex, i + 1);
 
             GameObject stepRow = Ui.Row(content, keyPrefix + "_Step" + (i + 2), background, y, 40f);
 
-            string initialLabel = capturedValue < 0
-                ? "Random"
-                : (capturedValue < stepOptions.Length ? stepOptions[capturedValue].Label : "#" + (capturedValue + 1));
-            UiCycle cycle = UiCycle.Create(stepRow.transform, "Step", 280f, MenuTheme.ControlSize, initialLabel,
-                () => CycleChoiceStep(backend, stepOptions, captured, -1, refresh),
-                () => CycleChoiceStep(backend, stepOptions, captured, +1, refresh));
-            PlaceLeft(cycle.Root, 124f);
-
-            // per-step random checkbox: checked = this occurrence rolls naturally again
-            UiCheck randomCheck = UiCheck.Create(stepRow.transform, "Random", MenuTheme.CheckSize, isRandom, on => {
+            string invalidLabel = capturedValue >= stepOptions.Length ? "#" + (capturedValue + 1) : null;
+            AddChoiceControls(stepRow, "Step", stepOptions, capturedValue, on => {
                 List<int> current = backend.GetSteps();
                 if (captured < current.Count) {
                     current[captured] = on ? -1 : 0;
                 }
                 backend.Write(backend.HasPin() ? backend.GetPin() : (int?)null, current, backend.GetLoop());
                 refresh();
-            });
-            PlaceLeft(randomCheck.Root, 12f);
-            Ui.RowLabel(stepRow, "Random", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 46f, 610f);
+            }, direction => CycleChoiceStep(backend, stepOptions, captured, direction, refresh), invalidLabel);
 
             if (isLast) {
-                UiCheck loopCheck = UiCheck.Create(stepRow.transform, "Loop", MenuTheme.CheckSize, backend.GetLoop(), on => {
+                AddLoopCheckbox(stepRow, backend.GetLoop(), on => {
                     backend.Write(backend.HasPin() ? backend.GetPin() : (int?)null, backend.GetSteps(), on);
                     refresh();
                 });
-                Place(loopCheck.Root, 46f);
-                PlaceRightLabel(stepRow, "RepeatLabel", "Repeat?", 82f, 90f);
             }
 
-            GameObject remove = Ui.TextButton(stepRow.transform, "Remove", "x", 32f, 32f, () => {
+            AddRemoveButton(stepRow, () => {
                 List<int> current = backend.GetSteps();
                 if (captured < current.Count) {
                     current.RemoveAt(captured);
                 }
                 backend.Write(backend.HasPin() ? backend.GetPin() : (int?)null, current, backend.GetLoop());
                 refresh();
-            }, MenuTheme.FontSizeSmall);
-            Place(remove, 4f);
+            });
 
             y += 40f + 2f;
 
@@ -704,21 +699,5 @@ internal static class SequenceUi {
         perfectRect.sizeDelta = new Vector2(perfectLabel != null ? perfectLabel.preferredWidth + 16f : 220f, 36f);
 
         return y + 112f + 2f;
-    }
-
-    private static void Place(GameObject go, float offset) {
-        RectTransform rt = Ui.Rect(go);
-        rt.anchorMin = new Vector2(1f, 0.5f);
-        rt.anchorMax = new Vector2(1f, 0.5f);
-        rt.pivot = new Vector2(1f, 0.5f);
-        rt.anchoredPosition = new Vector2(-offset, 0f);
-    }
-
-    private static void PlaceLeft(GameObject go, float leftOffset) {
-        RectTransform rt = Ui.Rect(go);
-        rt.anchorMin = new Vector2(0f, 0.5f);
-        rt.anchorMax = new Vector2(0f, 0.5f);
-        rt.pivot = new Vector2(0f, 0.5f);
-        rt.anchoredPosition = new Vector2(leftOffset, 0f);
     }
 }

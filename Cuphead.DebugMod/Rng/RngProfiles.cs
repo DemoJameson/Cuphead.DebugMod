@@ -589,6 +589,7 @@ internal static class RngProfiles {
         RngProfile perfect = new RngProfile(PerfectName, true, true);
         RngSpot patternStart = RngSpots.FindForMode(RngSpots.DevilPhase1PatternStart, Level.Mode.Normal);
         RngSpot headFirst = RngSpots.FindForMode(RngSpots.DevilPhase1HeadFirst, Level.Mode.Normal);
+        RngSpot pitchforkOrder = RngSpots.FindForMode(RngSpots.DevilPhase1PitchforkOrder, Level.Mode.Normal);
         RngSpot pitchforkType = RngSpots.FindForMode(RngSpots.DevilPhase1PitchforkType, Level.Mode.Normal);
         RngSpot bouncerParry = RngSpots.FindForMode(RngSpots.DevilPhase1BouncerParryIndex, Level.Mode.Normal);
         RngSpot bouncerAngle = RngSpots.FindForMode(RngSpots.DevilPhase1BouncerAngleStart, Level.Mode.Normal);
@@ -597,6 +598,11 @@ internal static class RngProfiles {
         }
         if (headFirst != null) {
             perfect.GetOrCreateSpot(headFirst.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
+        }
+        if (pitchforkOrder != null) {
+            // Set 1 opens with Bouncer in every difficulty; pinning it preserves the
+            // preset's intended first attack now that the type option is a list position.
+            perfect.GetOrCreateSpot(pitchforkOrder.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
         }
         if (pitchforkType != null) {
             perfect.GetOrCreateSpot(pitchforkType.Key(Level.Mode.Normal)).Pool.Add(new RngPoolEntry(0, 1f));
