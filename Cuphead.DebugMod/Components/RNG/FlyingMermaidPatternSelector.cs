@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Reflection;
 using BepInEx.CupheadDebugMod.Rng;
 using HarmonyLib;
 using MonoMod.Cil;
+using static DicePalaceMainLevelDice;
 using OpCodes = Mono.Cecil.Cil.OpCodes;
 
 namespace BepInEx.CupheadDebugMod.Components.RNG;
@@ -107,37 +108,153 @@ public class FlyingMermaidPatternSelector : PluginComponent {
     }
 
     // The pufferfish re-rolls its spawn row and its parry spacing on every summon attack.
-    [HarmonyPatch(typeof(FlyingMermaidLevelMermaid), "summonPufferfish_cr", MethodType.Enumerator)]
-    [HarmonyILManipulator]
-    public static void PufferfishManipulator(ILContext il) {
-        ILCursor cursor = new(il);
-        if (cursor.TryGotoNext(MoveType.After,
-                i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Pufferfish::spawnString") == true,
-                i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("GetRandom") == true)) {
-            cursor.EmitDelegate<Func<string, string>>(rolled => {
-                string[] rows = MermaidRows(mode0 => mode0.pufferfish.spawnString);
-                int vanilla = Array.IndexOf(rows, rolled);
-                if (vanilla < 0) {
-                    return rolled;
-                }
-                int pick = RngState.Index(RngSpots.MermaidPufferfishPattern, Mode, vanilla, rows.Length, false);
-                return rows[pick];
-            });
-        }
-
-        cursor.Index = 0;
-        while (cursor.TryGotoNext(MoveType.After,
-                   i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Pufferfish::pinkPufferSpawnRange") == true,
-                   i => i.OpCode == OpCodes.Callvirt && i.Operand?.ToString().Contains("RandomInt") == true)) {
-            cursor.EmitDelegate<Func<int, int>>(rolled => {
-                MinMax range = MermaidRange(mode0 => mode0.pufferfish.pinkPufferSpawnRange);
-                int count = (int)range.max - (int)range.min + 1;
-                int pick = RngState.Index(RngSpots.MermaidPufferfishParry, Mode, rolled - (int)range.min, count, false);
-                return (int)range.min + pick;
-            });
-            cursor.Index++; // avoid infinite loops
-        }
+    [HarmonyPatch(typeof(FlyingMermaidLevelMermaid), nameof(FlyingMermaidLevelMermaid.StartSummon))]
+    [HarmonyPrefix]
+    public static bool NewStartSummon(ref FlyingMermaidLevelMermaid __instance) {
+        __instance.state = FlyingMermaidLevelMermaid.State.Summon;
+        __instance.StartCoroutine(new_summon_cr(__instance));
+        return false;
     }
+
+    private static IEnumerator new_summon_cr(FlyingMermaidLevelMermaid __instance) {
+        LevelProperties.FlyingMermaid.Summon p = __instance.properties.CurrentState.summon;
+        __instance.animator.SetBool("Summon", true);
+#if v1_3
+        yield return __instance.animator.WaitForAnimationToEnd(__instance, "Summon_Start", false, true);
+#else
+        yield return base.animator.WaitForAnimationToEnd(this, "Summon_Start", false);
+#endif
+        AudioManager.Play("level_mermaid_summon_loop_start");
+        yield return CupheadTime.WaitForSeconds(__instance, p.holdBeforeCreature);
+        FlyingMermaidLevelMermaid.SummonPossibility summon = __instance.nextSummon();
+        AudioManager.Play("level_mermaid_summon_loop");
+        if (summon != FlyingMermaidLevelMermaid.SummonPossibility.Seahorse) {
+            if (summon != FlyingMermaidLevelMermaid.SummonPossibility.Pufferfish) {
+                if (summon == FlyingMermaidLevelMermaid.SummonPossibility.Turtle) {
+                    __instance.SummonTurtle();
+                }
+            } else {
+                AudioManager.Play("level_mermaid_merdusa_puffer_fish_bubble_up");
+                __instance.StartCoroutine(new_summonPufferFish_cr(__instance));
+            }
+        } else {
+            __instance.SummonSeahorse();
+        }
+        yield return CupheadTime.WaitForSeconds(__instance, p.holdAfterCreature);
+        AudioManager.Stop("level_mermaid_summon_loop");
+        AudioManager.Play("level_mermaid_summon_loop_end");
+        __instance.animator.SetBool("Summon", false);
+#if v1_3
+        yield return __instance.animator.WaitForAnimationToEnd(__instance, "Summon_End", false, true);
+#else
+        yield return base.animator.WaitForAnimationToEnd(this, "Summon_End", false);
+#endif
+
+        yield return CupheadTime.WaitForSeconds(__instance, p.hesitateAfterAttack);
+        __instance.state = FlyingMermaidLevelMermaid.State.Idle;
+        yield break;
+    }
+
+    private static IEnumerator new_summonPufferFish_cr(FlyingMermaidLevelMermaid __instance) {
+        LevelProperties.FlyingMermaid.Pufferfish p = __instance.properties.CurrentState.pufferfish;
+        // ------------- new
+        string rolledPattern = p.spawnString.GetRandom<string>();
+        string[] rows = MermaidRows(mode0 => mode0.pufferfish.spawnString);
+        int vanilla = Array.IndexOf(rows, rolledPattern);
+        if (vanilla >= 0) {
+            int pick = RngState.Index(RngSpots.MermaidPufferfishPattern, Mode, vanilla, rows.Length, false);
+            rolledPattern = rows[pick];
+        }
+        string[] pattern = rolledPattern.Split(new char[]
+        {
+            ','
+        });
+        // ------------- end of new
+        int i = UnityEngine.Random.Range(0, pattern.Length);
+        float t = 0f;
+        float waitTime = 0f;
+        int spawnsUntilPinkPufferfish = p.pinkPufferSpawnRange.RandomInt();
+
+        // ------------- new
+        MinMax range = MermaidRange(mode0 => mode0.pufferfish.pinkPufferSpawnRange);
+        int count = (int) range.max - (int) range.min + 1;
+        int pick2 = RngState.Index(RngSpots.MermaidPufferfishParry, Mode, spawnsUntilPinkPufferfish - (int) range.min, count, false);
+        spawnsUntilPinkPufferfish = (int) range.min + pick2;
+        // ------------- end of new
+
+        while (t < p.spawnDuration && !__instance.stopPufferfish) {
+            if (pattern[i][0] == 'D') {
+#if v1_0 || v1_1
+                float.TryParse(pattern[i].Substring(1), out waitTime);
+#else
+                Parser.FloatTryParse(pattern[i].Substring(1), out waitTime);
+#endif
+
+            } else {
+                if (waitTime > 0f) {
+                    yield return CupheadTime.WaitForSeconds(__instance, waitTime);
+                    t += waitTime;
+                }
+                string[] spawnLocations = pattern[i].Split(new char[]
+                {
+                    '-'
+                });
+                foreach (string s in spawnLocations) {
+                    float x = 0f;
+#if v1_0 || v1_1
+                    float.TryParse(s, out x);
+#else
+                    Parser.FloatTryParse(s, out x);
+#endif
+                    spawnsUntilPinkPufferfish--;
+                    FlyingMermaidLevelPufferfish prefab;
+                    if (spawnsUntilPinkPufferfish == 0) {
+                        spawnsUntilPinkPufferfish = p.pinkPufferSpawnRange.RandomInt();
+                        prefab = __instance.pinkPufferfishPrefab;
+                    } else {
+                        prefab = __instance.pufferfishPrefabs[UnityEngine.Random.Range(0, __instance.pufferfishPrefabs.Length)];
+                    }
+                    __instance.StartCoroutine(__instance.summon_pufferfish_cr(prefab, x));
+                }
+                waitTime = p.delay;
+            }
+            i = (i + 1) % pattern.Length;
+        }
+        yield break;
+    }
+
+    //// The pufferfish re-rolls its spawn row and its parry spacing on every summon attack.
+    //[HarmonyPatch(typeof(FlyingMermaidLevelMermaid), "summonPufferfish_cr", MethodType.Enumerator)]
+    //[HarmonyILManipulator]
+    //public static void PufferfishManipulator(ILContext il) {
+    //    ILCursor cursor = new(il);
+    //    if (cursor.TryGotoNext(MoveType.After,
+    //            i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Pufferfish::spawnString") == true,
+    //            i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("GetRandom") == true)) {
+    //        cursor.EmitDelegate<Func<string, string>>(rolled => {
+    //            string[] rows = MermaidRows(mode0 => mode0.pufferfish.spawnString);
+    //            int vanilla = Array.IndexOf(rows, rolled);
+    //            if (vanilla < 0) {
+    //                return rolled;
+    //            }
+    //            int pick = RngState.Index(RngSpots.MermaidPufferfishPattern, Mode, vanilla, rows.Length, false);
+    //            return rows[pick];
+    //        });
+    //    }
+
+    //    cursor.Index = 0;
+    //    while (cursor.TryGotoNext(MoveType.After,
+    //               i => i.OpCode == OpCodes.Ldfld && i.Operand?.ToString().Contains("Pufferfish::pinkPufferSpawnRange") == true,
+    //               i => i.OpCode == OpCodes.Callvirt && i.Operand?.ToString().Contains("RandomInt") == true)) {
+    //        cursor.EmitDelegate<Func<int, int>>(rolled => {
+    //            MinMax range = MermaidRange(mode0 => mode0.pufferfish.pinkPufferSpawnRange);
+    //            int count = (int)range.max - (int)range.min + 1;
+    //            int pick = RngState.Index(RngSpots.MermaidPufferfishParry, Mode, rolled - (int)range.min, count, false);
+    //            return (int)range.min + pick;
+    //        });
+    //        cursor.Index++; // avoid infinite loops
+    //    }
+    //}
 
     // The final phase's pillar rows walk from one rolled start index.
     [HarmonyPatch(typeof(FlyingMermaidLevelMerdusaHead), "spawn_yellow_dots_cr", MethodType.Enumerator)]

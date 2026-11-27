@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
 
@@ -4114,6 +4114,9 @@ internal static class RngSpots {
             for (int i = 0; i < labels.Length; i++) {
                 labels[i] = PrettyMermaid(state.patterns[i]);
             }
+            // foreach (string label in labels) {
+            //     UnityEngine.Debug.Log(label);
+            // }
             return NamedOptions(labels);
         } catch (Exception) {
         }
