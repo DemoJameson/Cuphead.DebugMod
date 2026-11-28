@@ -535,18 +535,21 @@ internal static class RngSpots {
     // Cala Maria. The phase 1 attack cycle differs in order between Regular and Expert;
     // Simple has a second attackable state mid-fight. The fish pair is shuffled once per
     // fight and walked; the summon order is one of six permutations, walked from a start
-    // index. The spreadshot fish's parry shot and the final-phase pillars use start
-    // indexes into fixed cycles; the pufferfish re-rolls its spawn row and its parry
-    // spacing per summon attack.
+    // index. The spreadshot fish's attack and parry cycles use start indexes into fixed
+    // lists; the final-phase pillars use a start index and a per-wave delay. The pufferfish
+    // re-rolls its spawn row, starting location and parry spacing per summon attack.
     public const string MermaidMainPattern = "FlyingMermaid/Phase1/Overall";
     public const string MermaidGenericPattern = "FlyingMermaid/Phase2/Overall";
     public const string MermaidFishType = "FlyingMermaid/Phase1/FishType";
     public const string MermaidSummonOrder = "FlyingMermaid/Phase1/SummonOrder";
     public const string MermaidSummonStart = "FlyingMermaid/Phase1/SummonStart";
     public const string MermaidSpreadPink = "FlyingMermaid/Phase1/SpreadshotParry";
+    public const string MermaidRedFishPattern = "FlyingMermaid/Phase1/RedFishPattern";
     public const string MermaidPufferfishPattern = "FlyingMermaid/Phase1/PufferfishPattern";
+    public const string MermaidPufferfishStart = "FlyingMermaid/Phase1/PufferfishStartingLocation";
     public const string MermaidPufferfishParry = "FlyingMermaid/Phase1/PufferfishParry";
     public const string MermaidPillarStart = "FlyingMermaid/Phase3/PillarStart";
+    public const string MermaidPillarDelay = "FlyingMermaid/Phase3/PillarDelay";
 
     // Phantom Express. Both rolls happen once per fight and then strictly alternate.
     public const string TrainPumpkinSide = "Train/Main/PumpkinSide";
@@ -1386,15 +1389,15 @@ internal static class RngSpots {
         ) { Available = mode => mode == Level.Mode.Easy },
         new RngSpot(
             MermaidFishType, "Phase 1", "Fish Type", RngShape.StartPool, true, true,
-            mode => Fixed("Spreadshot", "Homer"),
-            "The fight carries exactly two fish (a spreadshot and a homer) in a shuffled order; this picks which one appears first."
+            mode => Fixed("Red", "Yellow"),
+            "The fight carries exactly two fish (a red spreadshot and a yellow homer) in a shuffled order; this picks which one appears first."
         ),
         new RngSpot(
             MermaidSummonOrder, "Phase 1", "Summon Order", RngShape.Choice, true, false,
             mode => MermaidSummonOrderOptions(),
-            "The fight shuffles the three summons once and then walks the order; the pick below chooses which summon comes first."
+            "The fight shuffles the three summons once and then walks them. The two cyclic orders cover every vanilla shuffle; First Summon chooses where that cycle begins."
         ) { CompoundWith = MermaidSummonStart, Badge = RngBadgeKind.Order,
-            CompoundStartOptions = (mode, orderIndex) => MermaidSummonStartOptions(),
+            CompoundStartOptions = (mode, orderIndex) => MermaidSummonStartOptions(orderIndex),
             CompoundPrimaryLabel = "Summon order", CompoundSecondaryLabel = "First summon" },
         new RngSpot(
             MermaidSummonStart, "Phase 1", "Summon Start", RngShape.Choice, true, false,
@@ -1409,10 +1412,22 @@ internal static class RngSpots {
         ),
 #endif
         new RngSpot(
+            MermaidRedFishPattern, "Phase 1", "Red Fish Attack Pattern", RngShape.StartPool, true, true,
+            mode => MermaidStringListOptions(mode, state => state.spreadshotFish.shootString),
+            "The red fish walks a fixed set of attack patterns; this picks the first one. Each row determines the vanilla speed, shot count and angle range together."
+        ),
+        new RngSpot(
             MermaidPufferfishPattern, "Phase 1", "Pufferfish Pattern", RngShape.Choice, true, false,
             mode => MermaidStringListOptions(mode, state => state.pufferfish.spawnString),
-            "The spawn row for one pufferfish summon attack, re-rolled per attack (the numbers are the spawn x positions)."
-        ) { PerEvent = true },
+            "One pufferfish spawn row is picked per summon attack and walked from a starting location; each block below edits one attack."
+        ) { PerEvent = true, CompoundWith = MermaidPufferfishStart, Badge = RngBadgeKind.Sequence,
+            CompoundStartOptions = (mode, patternIndex) => MermaidPufferfishStartOptions(mode, patternIndex),
+            CompoundPrimaryLabel = "Pattern string", CompoundSecondaryLabel = "Starting location" },
+        new RngSpot(
+            MermaidPufferfishStart, "Phase 1", "Pufferfish Starting Location", RngShape.Choice, true, false,
+            mode => new RngOption[0],
+            null
+        ) { PerEvent = true, CompoundSecondary = true },
         new RngSpot(
             MermaidPufferfishParry, "Phase 1", "Pufferfish Parry Spacing", RngShape.Choice, true, false,
             mode => MermaidRangeOptions(mode, state => state.pufferfish.pinkPufferSpawnRange),
@@ -1422,7 +1437,12 @@ internal static class RngSpots {
             MermaidPillarStart, "Phase 3", "Pillar Positions", RngShape.StartPool, true, false,
             mode => MermaidStringListOptions(mode, state => state.coral.yellowDotPosString),
             "The final phase walks a fixed set of pillar height rows; this picks where the walk begins."
-        )
+        ),
+        new RngSpot(
+            MermaidPillarDelay, "Phase 3", "Yellow Dot Delay", RngShape.Float, true,
+            mode => MermaidPillarDelayRange(mode),
+            "The delay between yellow-dot waves, re-rolled before every wave."
+        ) { PerEvent = true, Available = mode => mode != Level.Mode.Easy }
     };
 
     public static readonly RngSpot[] Train = {
@@ -4113,10 +4133,27 @@ internal static class RngSpots {
         return State<LevelProperties.FlyingMermaid.State>(mode, typeof(LevelProperties.FlyingMermaid), index);
     }
 
-    private static readonly string[] MermaidNames = { "Fish", "Summon", "Yell", "Eel", "Zap", "Bubble", "HeadBlast", "BubbleHeadBlast" };
-
     private static string PrettyMermaid(LevelProperties.FlyingMermaid.Pattern pattern) {
-        return Pretty(MermaidNames, (int)pattern);
+        switch (pattern) {
+            case LevelProperties.FlyingMermaid.Pattern.Yell:
+                return "Ghosts";
+            case LevelProperties.FlyingMermaid.Pattern.Summon:
+                return "Summon";
+            case LevelProperties.FlyingMermaid.Pattern.Fish:
+                return "Fish";
+            case LevelProperties.FlyingMermaid.Pattern.Zap:
+                return "Zap";
+            case LevelProperties.FlyingMermaid.Pattern.Eel:
+                return "Eel";
+            case LevelProperties.FlyingMermaid.Pattern.Bubble:
+                return "Bubble";
+            case LevelProperties.FlyingMermaid.Pattern.HeadBlast:
+                return "Head Blast";
+            case LevelProperties.FlyingMermaid.Pattern.BubbleHeadBlast:
+                return "Bubble + Head Blast";
+            default:
+                return pattern.ToString();
+        }
     }
 
     private static RngOption[] MermaidCycleOptions(Level.Mode mode, int stateIndex) {
@@ -4129,33 +4166,32 @@ internal static class RngSpots {
             for (int i = 0; i < labels.Length; i++) {
                 labels[i] = PrettyMermaid(state.patterns[i]);
             }
-            // foreach (string label in labels) {
-            //     UnityEngine.Debug.Log(label);
-            // }
             return NamedOptions(labels);
         } catch (Exception) {
         }
         return new RngOption[0];
     }
 
-    /// <summary>The six possible summon orders the game's shuffle can produce.</summary>
+    /// <summary>The two cyclic summon orders. Rotations are equivalent because the
+    /// companion First Summon pick chooses where the cycle begins.</summary>
     private static RngOption[] MermaidSummonOrderOptions() {
-        string[] names = { "Seahorse", "Pufferfish", "Turtle" };
-        List<RngOption> options = new List<RngOption>();
-        for (int a = 0; a < 3; a++) {
-            for (int b = 0; b < 3; b++) {
-                if (b == a) {
-                    continue;
-                }
-                int c = 3 - a - b;
-                options.Add(new RngOption(names[a] + ", " + names[b] + ", " + names[c], options.Count));
-            }
-        }
-        return options.ToArray();
+        return Fixed("Pufferfish / Seahorse / Turtle", "Turtle / Seahorse / Pufferfish");
     }
 
-    private static RngOption[] MermaidSummonStartOptions() {
-        return Fixed("Seahorse", "Pufferfish", "Turtle");
+    private static RngOption[] MermaidSummonStartOptions(int orderIndex) {
+        string[] order = MermaidSummonNames(orderIndex);
+        return order == null ? new RngOption[0] : NamedOptions(order);
+    }
+
+    private static string[] MermaidSummonNames(int orderIndex) {
+        switch (orderIndex) {
+            case 0:
+                return new[] { "Pufferfish", "Seahorse", "Turtle" };
+            case 1:
+                return new[] { "Turtle", "Seahorse", "Pufferfish" };
+            default:
+                return null;
+        }
     }
 
     private static RngOption[] MermaidPinkOptions(Level.Mode mode) {
@@ -4175,9 +4211,11 @@ internal static class RngSpots {
             if (string.IsNullOrEmpty(value)) {
                 return new RngOption[0];
             }
-            string[] labels = new string[value.Length];
+            string[] parts = value.Split(new[] { ',' });
+            string[] labels = new string[parts.Length];
             for (int i = 0; i < labels.Length; i++) {
-                labels[i] = value[i] == 'P' ? "Parry" : "Regular";
+                string entry = parts[i].Trim();
+                labels[i] = entry.Length > 0 && entry[0] == 'P' ? "Parry" : "Regular";
             }
             return NamedOptions(labels);
         } catch (Exception) {
@@ -4197,6 +4235,22 @@ internal static class RngSpots {
         return new RngOption[0];
     }
 
+    private static RngOption[] MermaidPufferfishStartOptions(Level.Mode mode, int patternIndex) {
+        try {
+            LevelProperties.FlyingMermaid.State state = MermaidState(mode, 0);
+            if (state == null || patternIndex < 0 || patternIndex >= state.pufferfish.spawnString.Length) {
+                return new RngOption[0];
+            }
+            string[] entries = state.pufferfish.spawnString[patternIndex].Split(new[] { ',' });
+            for (int i = 0; i < entries.Length; i++) {
+                entries[i] = entries[i].Trim();
+            }
+            return NamedOptions(entries);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
     private static RngOption[] MermaidRangeOptions(Level.Mode mode, Func<LevelProperties.FlyingMermaid.State, MinMax> pick) {
         try {
             LevelProperties.FlyingMermaid.State state = MermaidState(mode, 0);
@@ -4205,13 +4259,26 @@ internal static class RngSpots {
             }
             MinMax range = pick(state);
             List<RngOption> options = new List<RngOption>();
-            for (int value = (int)range.min; value <= (int)range.max; value++) {
+            // MinMax.RandomInt uses Random.Range(min, max), whose upper bound is exclusive.
+            for (int value = (int)range.min; value < (int)range.max; value++) {
                 options.Add(new RngOption(value.ToString(), options.Count));
             }
             return options.ToArray();
         } catch (Exception) {
         }
         return new RngOption[0];
+    }
+
+    private static RngFloatRange MermaidPillarDelayRange(Level.Mode mode) {
+        try {
+            LevelProperties.FlyingMermaid.State state = MermaidState(mode, 0);
+            if (state != null) {
+                MinMax range = state.coral.yellowSpawnDelayRange;
+                return new RngFloatRange(range.min, range.max, 0.05f, (range.min + range.max) / 2f);
+            }
+        } catch (Exception) {
+        }
+        return new RngFloatRange(2.5f, 4.5f, 0.05f, 3.5f);
     }
 
     // King Dice ------------------------------------------------------------
