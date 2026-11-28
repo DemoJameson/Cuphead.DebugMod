@@ -123,6 +123,11 @@ internal static class RngState {
     /// which is what PositionStart-style spots and GetUserPattern callers expect.
     /// </summary>
     public static int Index(string spotId, Level.Mode mode, int vanillaIndex, int count, bool preIncrement) {
+        return Index(spotId, mode, vanillaIndex, count, preIncrement, out _);
+    }
+
+    public static int Index(string spotId, Level.Mode mode, int vanillaIndex, int count, bool preIncrement, out bool controlled) {
+        controlled = false;
         RngSpot spot = RngSpots.FindForMode(spotId, mode);
         if (spot == null || count <= 0) {
             return vanillaIndex;
@@ -142,11 +147,11 @@ internal static class RngState {
             if (hasPin || hasSteps) {
                 int step = NextEventIndex(spotId);
                 if (step == 0 && hasPin) {
-                    return MappedIndex(assigned.IntValue, count, preIncrement, vanillaIndex);
+                    return MappedIndex(assigned.IntValue, count, preIncrement, vanillaIndex, out controlled);
                 }
                 int sequenceStep = step - (hasPin ? 1 : 0);
                 if (hasSteps && sequenceStep >= 0 && sequenceStep < sequence.IntSteps.Count) {
-                    return MappedIndex(sequence.IntSteps[sequenceStep], count, preIncrement, vanillaIndex);
+                    return MappedIndex(sequence.IntSteps[sequenceStep], count, preIncrement, vanillaIndex, out controlled);
                 }
                 bool loops = hasSteps ? sequence.Loop : true;
                 if (loops) {
@@ -154,7 +159,7 @@ internal static class RngState {
                     int last = hasSteps && sequence.IntSteps.Count > 0
                         ? sequence.IntSteps[sequence.IntSteps.Count - 1]
                         : assigned.IntValue;
-                    return MappedIndex(last, count, preIncrement, vanillaIndex);
+                    return MappedIndex(last, count, preIncrement, vanillaIndex, out controlled);
                 }
                 return vanillaIndex;
             }
@@ -179,17 +184,17 @@ internal static class RngState {
         if (spot.PerEvent && (config.Pool.Count == 1 || config.Sequence.Count > 0)) {
             int step = NextEventIndex(spotId);
             if (step == 0 && config.Pool.Count == 1) {
-                return MappedIndex(config.Pool[0].IntValue, count, preIncrement, vanillaIndex);
+                return MappedIndex(config.Pool[0].IntValue, count, preIncrement, vanillaIndex, out controlled);
             }
             int sequenceStep = step - (config.Pool.Count == 1 ? 1 : 0);
             if (sequenceStep >= 0 && sequenceStep < config.Sequence.Count) {
-                return MappedIndex(config.Sequence[sequenceStep], count, preIncrement, vanillaIndex);
+                return MappedIndex(config.Sequence[sequenceStep], count, preIncrement, vanillaIndex, out controlled);
             }
             if (config.LoopSequence) {
                 int last = config.Sequence.Count > 0
                     ? config.Sequence[config.Sequence.Count - 1]
                     : config.Pool[0].IntValue;
-                return MappedIndex(last, count, preIncrement, vanillaIndex);
+                return MappedIndex(last, count, preIncrement, vanillaIndex, out controlled);
             }
             return vanillaIndex;
         }
@@ -201,23 +206,25 @@ internal static class RngState {
             position = PickPool(config.Pool, vanillaIndex);
         }
 
-        return MappedIndex(position, count, preIncrement, vanillaIndex);
+        return MappedIndex(position, count, preIncrement, vanillaIndex, out controlled);
     }
 
-    private static int MappedIndex(int position, int count, bool preIncrement, int vanillaIndex) {
+    private static int MappedIndex(int position, int count, bool preIncrement, int vanillaIndex, out bool controlled) {
+        controlled = false;
         if (position < 0) {
             return vanillaIndex;
         }
         if (position >= count) {
             position %= count;
         }
+        controlled = true;
         return preIncrement ? (position + count - 1) % count : position;
     }
 
-    /// <summary>A float step/pin of -1 stands for "this occurrence stays random"; anything
-    /// below zero is the sentinel (configured values are always positive delays).</summary>
+    /// <summary>A NaN float step/pin stands for "this occurrence stays random". Negative
+    /// values are valid configuration values for spots such as Coin Horizontal Speed.</summary>
     private static float ResolvedFloat(float value, float vanillaValue) {
-        return value < 0f ? vanillaValue : value;
+        return RngProfiles.IsRandomFloat(value) ? vanillaValue : value;
     }
 
     /// <summary>The zero-based event index for a spot's sequence, advancing once per event
@@ -301,10 +308,10 @@ internal static class RngState {
                 foreach (RngPoolEntry entry in config.Pool) {
                     roll -= entry.Weight;
                     if (roll <= 0f) {
-                        return entry.FloatValue;
+                        return ResolvedFloat(entry.FloatValue, vanillaValue);
                     }
                 }
-                return config.Pool[config.Pool.Count - 1].FloatValue;
+                return ResolvedFloat(config.Pool[config.Pool.Count - 1].FloatValue, vanillaValue);
             }
         }
 

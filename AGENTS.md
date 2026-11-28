@@ -64,6 +64,7 @@ DLC stages and types do not exist before 1.3. Wrap DLC catalog entries, selector
   - Persistence in `BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg`
   - Pattern forms and weighted form sets
 - When migrating a legacy Perfect preset, preserve its intent under the new option semantics. If option values changed meaning, update the preset explicitly.
+- Float Random steps use `NaN` internally and serialize as `random`; never use a negative numeric sentinel because some vanilla ranges contain negative values. Version-1 configs migrate legacy `-1` steps to Random.
 
 ### UI
 
@@ -100,12 +101,34 @@ Classify the actual game consumption before adding a spot.
 | Only part of a fixed list can be the initial value | `StartPool` + `Restricted`; gray out impossible rows |
 | Per-pass pattern pick plus once-per-fight walked index | `IndexedPattern` |
 
+### Pattern strings and starting indexes
+
+The `PatternString` class is used by DLC content introduced in v1.3. Earlier bosses usually manage arrays and indexes manually, but the same classification rules apply: inspect whether the game chooses a row, chooses a start index, and whether it advances before reading.
+
+| Actual data/roll | UI model |
+|---|---|
+| `string[]` with both main and sub randomization | `CompoundStart`: row cycler + dependent start radio |
+| `string[]` with main randomization but sub index fixed at `0` | Cycler over rows only; use `OncePerFight` only when the row is picked once per fight |
+| Single `string` with randomized sub index | Linear `StartPool` radio |
+| Single `string` with sub index fixed at `0` | No meaningful RNG control |
+| Independent `MinMax.RandomInt/Float()` | Per-event `Choice`/`Float` |
+| Constrained or state-dependent picks | Custom validation/planner; do not force them into a normal radio or weighted pool |
+
+Additional rules:
+
+- Split CSV strings before counting entries or building options.
+- `PatternString.Pop*` pre-increments, so StartPool/compound starts normally need `preIncrement: true`.
+- Direct reads such as `GetString()` followed by `IncrementString()` need `preIncrement: false`.
+- Preserve duplicate rows/entries when their cycle position affects later results.
+- Compound start radios may restrict entries with `Selectable = false`; switching rows must clear a pinned start if the same index is not selectable in the new row.
+
 ### Pre-increment rules
 
 - `AbstractLevelState.NextPattern` increments before returning, so most Overall Pattern spots use `preIncrement: true`.
 - `PatternString.Pop*` methods also increment before reading.
 - Direct index reads, such as `spreadFishPinkIndex` or the yellow-dot `mainIndex`, use `preIncrement: false`.
 - When replacing a walked cycle with a fixed array, store the entry immediately before the desired first entry.
+- For a multi-row `PatternString`, compensating for the first entry of a row must place the cursor on the previous row's last entry; `IncrementString()` wraps to the next row at a row boundary.
 
 ## Harmony patching guidance
 
@@ -240,6 +263,24 @@ For every boss/setting:
 - Terrier Rotation is unavailable on Simple; that difficulty uses EasyYeti and never enters the Terriers state.
 - Phase-3 Laser Pattern uses `laser.laserPositionStrings`, not the phase-1 `turrets.positionString` data. Resolve `AirplaneLevelLeader.laserPositionStringsMainIndex` once in `LevelInit`; `laser_main_cr` then advances the row naturally.
 - Laser labels map `A` = Top-Left, `B` = Left, `C` = Top-Right, `D` = Right, `E` = Bottom. Each radio option has three columns, one per round. Preserve duplicate rows because their cycle positions matter.
+
+### Sally Stage Play
+
+- Phase-3 Angel Pattern uses a Hilda-style compound control: a cycler chooses the attack row, and a dependent radio chooses its starting entry. Only Meteor entries are selectable because `main_cr` advances to the next Meteor before the first attack.
+- Angel labels are `Meteor` (`M`), `Lightning` (`L`), and `Big Wave` (`T`). The control is hidden on Simple because its single row has no distinct effective outcome.
+- `SallyStagePlayLevelAngel.intro_cr` redirects `main_cr` to a wholesale replacement; preserve both vanilla rolls and the first-Meteor skip.
+
+### Esther Winchester
+
+- FlyingCowboy uses compounds for multi-row PatternStrings with randomized starts, StartPool radios for single-string cycles, and a row-only cycler for the phase-3 bean-position pattern.
+- Single-row `string[]` PatternStrings use a StartPool radio over their entries, not a compound: Sausage Height Timing, Bean Group Delay, Can Bullet Count, and both Can Bean position cycles.
+- Can Bean controls affect trigger-zone beans spawned during the Can phase; they are conditional on a player remaining in an upper or lower trigger zone.
+- Cart Attack Pattern is a compound with only Snake entries selectable as the start because `main_cr` advances to the first Snake.
+- Phase-2 Overall Pattern controls the recurring Ricochet/Vacuum cycle after the forced transition Vacuum.
+- Normal Vacuum top/bottom/side row controls are applied on `OnPhase2`, using the phase-2 debris arrays. The transition Vacuum uses separate arrays and remains uncontrolled.
+- Vacuum debris parry data is `N`-only on every difficulty, so there is no parry control.
+- Coin count and Can-phase bean speed are independent per-event rolls; the remaining approved delay/height/speed values are per-event Floats.
+- Sausage-train count, gap, and link-type controls are intentionally omitted. Link selection depends on the previous type and remaining train length, so it requires a state-aware planner.
 
 ### DLC
 

@@ -54,7 +54,7 @@ internal sealed class RngSpotConfig {
     }
 
     /// <summary>True when the configuration forces one constant outcome forever (which vanilla
-    /// can produce per event but not as an unbroken sequence). A looping tail of -1 means
+    /// can produce per event but not as an unbroken sequence). A looping Random tail means
     /// that occurrence stays random, so such a tail is not a constant.</summary>
     public bool IsConstantRepeat {
         get {
@@ -65,7 +65,7 @@ internal sealed class RngSpotConfig {
                 return false;
             }
             if (FloatSequence.Count > 0) {
-                return FloatSequence[FloatSequence.Count - 1] >= 0f;
+                return !RngProfiles.IsRandomFloat(FloatSequence[FloatSequence.Count - 1]);
             }
             int last = Sequence.Count > 0
                 ? Sequence[Sequence.Count - 1]
@@ -161,6 +161,18 @@ internal sealed class RngProfile {
 /// BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg; a missing line always means vanilla.
 /// </summary>
 internal static class RngProfiles {
+    internal const float RandomFloatValue = float.NaN;
+
+    internal static bool IsRandomFloat(float value) {
+        return float.IsNaN(value);
+    }
+
+    private static string FormatFloat(float value) {
+        return IsRandomFloat(value)
+            ? "random"
+            : value.ToString("0.0############", CultureInfo.InvariantCulture);
+    }
+
     public const string VanillaName = "Vanilla";
     public const string PerfectName = "Perfect RNG (1.1+ Any%)";
     public const string CustomName = "Custom";
@@ -896,6 +908,13 @@ internal static class RngProfiles {
             }
 
             string[] lines = File.ReadAllLines(path);
+            bool legacyFloatSentinels = true;
+            foreach (string rawLine in lines) {
+                if (rawLine.Trim() == "version = 2") {
+                    legacyFloatSentinels = false;
+                    break;
+                }
+            }
             RngProfile current = null;
             RngFormSet currentFormSet = null;
             HashSet<string> seenFormSets = new HashSet<string>(StringComparer.Ordinal);
@@ -931,7 +950,7 @@ internal static class RngProfiles {
                 string value = line.Substring(separator + 1).Trim();
 
                 if (currentFormSet != null) {
-                    ParseFormSetEntry(currentFormSet, formSetOffset, key, value);
+                    ParseFormSetEntry(currentFormSet, formSetOffset, key, value, legacyFloatSentinels);
                     continue;
                 }
 
@@ -942,7 +961,7 @@ internal static class RngProfiles {
                     continue;
                 }
 
-                ParseEntry(current, key, value);
+                ParseEntry(current, key, value, legacyFloatSentinels);
             }
         } catch (Exception) {
         }
@@ -1056,7 +1075,7 @@ internal static class RngProfiles {
         return Level.Mode.Normal;
     }
 
-    private static void ParseFormSetEntry(RngFormSet set, int formOffset, string key, string value) {
+    private static void ParseFormSetEntry(RngFormSet set, int formOffset, string key, string value, bool legacyFloatSentinels) {
         if (key == "enabled") {
             set.Enabled = value == "true";
             return;
@@ -1090,13 +1109,13 @@ internal static class RngProfiles {
         } else if (field == "enabled") {
             form.Enabled = value == "true";
         } else if (field == "seqs") {
-            ParseFormSequences(form, value);
+            ParseFormSequences(form, value, legacyFloatSentinels);
         } else if (field == "set") {
-            ParseFormAssignments(form, value);
+            ParseFormAssignments(form, value, legacyFloatSentinels);
         }
     }
 
-    private static void ParseFormSequences(RngForm form, string value) {
+    private static void ParseFormSequences(RngForm form, string value, bool legacyFloatSentinels) {
         string[] entries = value.Split(new[] { ';' });
         foreach (string entry in entries) {
             string item = entry.Trim();
@@ -1132,7 +1151,7 @@ internal static class RngProfiles {
                 if (spot.Shape == RngShape.Float) {
                     string number = token[0] == 'f' || token[0] == 'F' ? token.Substring(1) : token;
                     float step;
-                    if (float.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out step)) {
+                    if (TryParseFloat(number, legacyFloatSentinels, out step)) {
                         sequence.FloatSteps.Add(step);
                     }
                 } else {
@@ -1149,7 +1168,7 @@ internal static class RngProfiles {
         }
     }
 
-    private static void ParseFormAssignments(RngForm form, string value) {
+    private static void ParseFormAssignments(RngForm form, string value, bool legacyFloatSentinels) {
         string[] entries = value.Split(new[] { ';' });
         foreach (string entry in entries) {
             string item = entry.Trim();
@@ -1168,7 +1187,7 @@ internal static class RngProfiles {
 
             if (raw[0] == 'f' || raw[0] == 'F') {
                 float floatValue;
-                if (float.TryParse(raw.Substring(1), NumberStyles.Float, CultureInfo.InvariantCulture, out floatValue)) {
+                if (TryParseFloat(raw.Substring(1), legacyFloatSentinels, out floatValue)) {
                     form.Assignments[spotKey] = RngFormValue.Float(floatValue);
                 }
             } else {
@@ -1180,7 +1199,7 @@ internal static class RngProfiles {
         }
     }
 
-    private static void ParseEntry(RngProfile profile, string key, string value) {
+    private static void ParseEntry(RngProfile profile, string key, string value, bool legacyFloatSentinels) {
         // segments after a '|' are either data parts (seq + pool on one line) or the
         // trailing "loop"/"noloop" flag; without a flag the legacy default applies (a
         // pinned value loops forever, matching old behavior)
@@ -1217,7 +1236,7 @@ internal static class RngProfiles {
         RngSpotConfig config = profile.GetOrCreateSpot(key);
 
         if (floatSeqPart != null) {
-            config.FloatSequence.AddRange(ParseFloatSequence(floatSeqPart));
+            config.FloatSequence.AddRange(ParseFloatSequence(floatSeqPart, legacyFloatSentinels));
             config.LoopSequence = loop;
         }
         if (seqPart != null) {
@@ -1230,7 +1249,7 @@ internal static class RngProfiles {
         }
         if (valuePart != null) {
             float floatValue;
-            if (float.TryParse(valuePart, NumberStyles.Float, CultureInfo.InvariantCulture, out floatValue)) {
+            if (TryParseFloat(valuePart, legacyFloatSentinels, out floatValue)) {
                 // a single pinned value loops forever (legacy format)
                 config.FloatSequence.Add(floatValue);
                 config.LoopSequence = true;
@@ -1260,12 +1279,27 @@ internal static class RngProfiles {
         return values;
     }
 
-    private static IEnumerable<float> ParseFloatSequence(string csv) {
+    private static bool TryParseFloat(string text, bool legacyFloatSentinels, out float value) {
+        string trimmed = text.Trim();
+        if (string.Equals(trimmed, "random", StringComparison.OrdinalIgnoreCase)) {
+            value = RandomFloatValue;
+            return true;
+        }
+        if (!float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) {
+            return false;
+        }
+        if (legacyFloatSentinels && value == -1f) {
+            value = RandomFloatValue;
+        }
+        return true;
+    }
+
+    private static IEnumerable<float> ParseFloatSequence(string csv, bool legacyFloatSentinels) {
         List<float> values = new List<float>();
         string[] parts = csv.Split(new[] { ',' });
         foreach (string part in parts) {
             float parsed;
-            if (float.TryParse(part.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)) {
+            if (TryParseFloat(part, legacyFloatSentinels, out parsed)) {
                 values.Add(parsed);
             }
         }
@@ -1306,6 +1340,8 @@ internal static class RngProfiles {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("; Cuphead.DebugMod RNG profiles.");
             sb.AppendLine("; A missing line always means vanilla. Profiles can be edited by hand while the game runs.");
+            sb.AppendLine("; Float Random steps are written as random; numeric negatives are literal values.");
+            sb.AppendLine("version = 2");
             sb.AppendLine("active = " + activeName);
 
             List<RngProfile> userProfiles = new List<RngProfile>();
@@ -1367,7 +1403,7 @@ internal static class RngProfiles {
             }
             sb.Append(pair.Key).Append(':');
             if (pair.Value.IsFloat) {
-                sb.Append('f').Append(pair.Value.FloatValue.ToString("0.0############", CultureInfo.InvariantCulture));
+                sb.Append('f').Append(FormatFloat(pair.Value.FloatValue));
             } else {
                 sb.Append(pair.Value.IntValue.ToString(CultureInfo.InvariantCulture));
             }
@@ -1398,7 +1434,7 @@ internal static class RngProfiles {
             sb.Append(pair.Key).Append(':');
             if (isFloat) {
                 foreach (float step in floatSteps) {
-                    sb.Append('f').Append(step.ToString("0.0############", CultureInfo.InvariantCulture)).Append(',');
+                    sb.Append('f').Append(FormatFloat(step)).Append(',');
                 }
             } else {
                 foreach (int step in intSteps) {
@@ -1418,11 +1454,11 @@ internal static class RngProfiles {
         // float spots: a single looping value stays in the compact legacy format
         if (config.FloatSequence.Count > 0) {
             if (config.FloatSequence.Count == 1 && config.LoopSequence) {
-                return "value " + config.FloatSequence[0].ToString("0.0############", CultureInfo.InvariantCulture);
+                return "value " + FormatFloat(config.FloatSequence[0]);
             }
             StringBuilder floats = new StringBuilder("seqf");
             foreach (float value in config.FloatSequence) {
-                floats.Append(' ').Append(value.ToString("0.0############", CultureInfo.InvariantCulture)).Append(',');
+                floats.Append(' ').Append(FormatFloat(value)).Append(',');
             }
             floats.Length -= 1;
             floats.Append(config.LoopSequence ? " | loop" : " | noloop");

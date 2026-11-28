@@ -328,7 +328,7 @@ internal static class SequenceUi {
     /// last value in play.</summary>
     public static float BuildFloatFirstRow(RectTransform content, string key, int paritySeed, FloatSequenceBackend backend, RngFloatRange range, Action refresh, float y, float contentWidth) {
         List<float> values = backend.GetValues();
-        bool firstRandom = values.Count > 0 && values[0] < 0f;
+        bool firstRandom = values.Count > 0 && RngProfiles.IsRandomFloat(values[0]);
         float shown = firstRandom ? range.Default : (values.Count > 0 ? values[0] : range.Default);
 
         GameObject row = Ui.Row(content, key + "_First", paritySeed % 2 == 0 ? MenuTheme.RowBg : MenuTheme.RowBgAlt, y, 46f);
@@ -339,9 +339,9 @@ internal static class SequenceUi {
         AddRandomCheckbox(row, firstRandom, on => {
             List<float> current = backend.GetValues();
             if (current.Count == 0) {
-                current.Add(on ? -1f : range.Default);
+                current.Add(on ? RngProfiles.RandomFloatValue : range.Default);
             } else {
-                current[0] = on ? -1f : range.Default;
+                current[0] = on ? RngProfiles.RandomFloatValue : range.Default;
             }
             backend.WriteValues(current, backend.GetLoop());
             refresh();
@@ -372,7 +372,7 @@ internal static class SequenceUi {
             bool isLast = i == values.Count - 1;
             int captured = i;
             float capturedValue = values[i];
-            bool isRandom = capturedValue < 0f;
+            bool isRandom = RngProfiles.IsRandomFloat(capturedValue);
 
             GameObject stepRow = Ui.Row(content, keyPrefix + "_Step" + i, (paritySeed + i) % 2 == 0 ? MenuTheme.RowBg : MenuTheme.RowBgAlt, y, 46f);
             UiSliderField slider = AddFloatSlider(stepRow, "Step" + i, backend, range, i, isRandom ? range.Default : capturedValue, refresh, contentWidth);
@@ -382,7 +382,7 @@ internal static class SequenceUi {
             AddRandomCheckbox(stepRow, isRandom, on => {
                 List<float> current = backend.GetValues();
                 if (captured < current.Count) {
-                    current[captured] = on ? -1f : range.Default;
+                    current[captured] = on ? RngProfiles.RandomFloatValue : range.Default;
                 }
                 backend.WriteValues(current, backend.GetLoop());
                 refresh();
@@ -427,11 +427,11 @@ internal static class SequenceUi {
     }
 
     /// <summary>Appends one step to a float spot's sequence, seeded from the last
-    /// configured value (the range default when that value is random).</summary>
+    /// configured value (the range default when that value is Random).</summary>
     public static void AppendFloatStep(FloatSequenceBackend backend, RngFloatRange range, Action refresh) {
         List<float> current = PaddedFloatValues(backend, range);
         float seed = current[current.Count - 1];
-        current.Add(seed >= 0f ? seed : range.Default);
+        current.Add(RngProfiles.IsRandomFloat(seed) ? range.Default : seed);
         backend.WriteValues(current, backend.GetLoop());
         refresh();
     }

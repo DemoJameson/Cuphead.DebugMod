@@ -780,7 +780,7 @@ internal sealed class RngPage {
         /// <summary>Active while at least one value in the list is not the random sentinel.</summary>
         private bool IsConfigured() {
             foreach (float value in backend.GetValues()) {
-                if (value >= 0f) {
+                if (!RngProfiles.IsRandomFloat(value)) {
                     return true;
                 }
             }
@@ -907,7 +907,7 @@ internal sealed class RngPage {
         private bool OrderContainsType(int orderIndex, int typeValue) {
             RngOption[] typeOptions = typeOptionsFor(mode, orderIndex);
             foreach (RngOption option in typeOptions) {
-                if (option.Value == typeValue) {
+                if (option.Value == typeValue && option.Selectable) {
                     return true;
                 }
             }
@@ -1507,7 +1507,7 @@ internal sealed class RngPage {
                 } else {
                     summary.Append(spot.Label).Append(" = ");
                     if (pair.Value.IsFloat) {
-                        summary.Append(pair.Value.FloatValue < 0f ? "Random" : pair.Value.FloatValue.ToString("0.00", CultureInfo.InvariantCulture));
+                        summary.Append(RngProfiles.IsRandomFloat(pair.Value.FloatValue) ? "Random" : pair.Value.FloatValue.ToString("0.00", CultureInfo.InvariantCulture));
                     } else {
                         RngOption[] options;
                         optionsCache.TryGetValue(spot, out options);

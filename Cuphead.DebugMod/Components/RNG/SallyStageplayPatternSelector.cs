@@ -1,5 +1,9 @@
+using System;
+using System.Collections;
 using BepInEx.CupheadDebugMod.Rng;
 using HarmonyLib;
+using MonoMod.Cil;
+using OpCodes = Mono.Cecil.Cil.OpCodes;
 
 namespace BepInEx.CupheadDebugMod.Components.RNG;
 
@@ -9,11 +13,11 @@ namespace BepInEx.CupheadDebugMod.Components.RNG;
 internal class SallyStageplayPatternSelector {
 
     private static Level.Mode Mode => Level.ScoringData.difficulty;
+    private static SallyStagePlayLevelAngel currentAngel;
 
     // Act 1's attack cycle is decided once per fight when the level's State objects are
     // constructed, and NextPattern only walks an index forward from there - so the start
-    // is pinned up-front (preIncrement). The later acts' cycles are not covered by the
-    // legacy settings and stay vanilla.
+    // is pinned up-front (preIncrement).
     [HarmonyPatch(typeof(SallyStagePlayLevel), nameof(SallyStagePlayLevel.PartialInit))]
     [HarmonyPostfix]
     private static void PhaseOnePatternManipulator(SallyStagePlayLevel __instance) {
@@ -26,10 +30,9 @@ internal class SallyStageplayPatternSelector {
             RngSpots.SallyMainPattern, Mode, states[0].patternIndex, states[0].patterns.Length, true);
     }
 
-    // Sally's three cycles are rolled once per fight in LevelInit. The jump type and the
-    // teleport offset are consumed as-is (each attack reads the index, then the cycle
-    // advances), but the jump count is consumed one entry ahead (OnJumpAttack advances
-    // jumpCountIndex before jump_cr reads the count), hence its preIncrement.
+    // Sally's three cycles are rolled once per fight in LevelInit. Jump type and jump
+    // count advance before their first actual use, while teleport offset is read directly
+    // and advances afterward.
     [HarmonyPatch(typeof(SallyStagePlayLevelSally), nameof(SallyStagePlayLevelSally.LevelInit))]
     [HarmonyPostfix]
     private static void SallyCycleManipulator(SallyStagePlayLevelSally __instance, LevelProperties.SallyStagePlay properties) {
@@ -42,5 +45,71 @@ internal class SallyStageplayPatternSelector {
         __instance.teleportOffsetIndex = RngState.Index(
             RngSpots.SallyTeleportOffset, Mode, __instance.teleportOffsetIndex,
             properties.CurrentState.teleport.appearOffsetString.Split(new[] { ',' }).Length, false);
+    }
+
+    // Phase 3 chooses an attack row and a raw index, then advances to the next Meteor.
+    // Redirect main_cr to a wholesale replacement so the row and start can be resolved
+    // independently while preserving both vanilla rolls and the first-Meteor skip.
+    [HarmonyPatch(typeof(SallyStagePlayLevelAngel), nameof(SallyStagePlayLevelAngel.LevelInit))]
+    [HarmonyPostfix]
+    private static void RememberAngel(SallyStagePlayLevelAngel __instance) {
+        currentAngel = __instance;
+    }
+
+    [HarmonyPatch(typeof(SallyStagePlayLevelAngel), "intro_cr", MethodType.Enumerator)]
+    [HarmonyILManipulator]
+    private static void AngelMainCallManipulator(ILContext il) {
+        ILCursor cursor = new(il);
+        while (cursor.TryGotoNext(MoveType.After,
+                   i => i.OpCode == OpCodes.Call && i.Operand?.ToString().Contains("main_cr") == true)) {
+            cursor.EmitDelegate<Func<IEnumerator, IEnumerator>>(original =>
+                currentAngel == null ? original : new_main_cr(currentAngel));
+            cursor.Index++;
+        }
+    }
+
+    private static IEnumerator new_main_cr(SallyStagePlayLevelAngel __instance) {
+        if (__instance == null) {
+            yield break;
+        }
+        LevelProperties.SallyStagePlay.General p = __instance.properties.CurrentState.general;
+        int vanillaRow = UnityEngine.Random.Range(0, p.attackString.Length);
+        string[] main = p.attackString[vanillaRow].Split(new[] { ',' });
+        int vanillaStart = UnityEngine.Random.Range(0, main.Length);
+
+        int selectedRow = RngState.Index(
+            RngSpots.SallyAngelPattern, Mode, vanillaRow, p.attackString.Length, false);
+        if (selectedRow != vanillaRow) {
+            main = p.attackString[selectedRow].Split(new[] { ',' });
+        }
+        int mainIndex = RngState.Index(
+            RngSpots.SallyAngelStart, Mode, vanillaStart % main.Length, main.Length, false);
+
+        __instance.nextAttack = mainIndex;
+        while (main[mainIndex] != "M") {
+            mainIndex = (mainIndex + 1) % main.Length;
+            yield return null;
+        }
+        for (;;) {
+            while (__instance.state != SallyStagePlayLevelAngel.State.Idle) {
+                yield return null;
+            }
+            __instance.animator.SetBool("OnPh3Attack", true);
+            __instance.StartCoroutine(__instance.sign_slide_cr());
+            yield return __instance.animator.WaitForAnimationToStart(__instance, "Phase3_Attack_Start", false);
+            string text = main[mainIndex];
+            if (text != null) {
+                if (text == "L") {
+                    __instance.StartCoroutine(__instance.lightning_cr());
+                } else if (text == "M") {
+                    __instance.StartCoroutine(__instance.meteor_cr());
+                } else if (text == "T") {
+                    __instance.StartCoroutine(__instance.tidal_wave_cr());
+                }
+            }
+            mainIndex = (mainIndex + 1) % main.Length;
+            __instance.GetNextAttack(main[mainIndex]);
+            yield return null;
+        }
     }
 }

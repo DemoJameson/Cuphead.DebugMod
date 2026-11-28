@@ -501,6 +501,8 @@ internal static class RngSpots {
     public const string SallyJumpType = "SallyStagePlay/Main/JumpType";
     public const string SallyJumpCount = "SallyStagePlay/Main/JumpCount";
     public const string SallyTeleportOffset = "SallyStagePlay/Main/TeleportOffset";
+    public const string SallyAngelPattern = "SallyStagePlay/Angel/PatternRow";
+    public const string SallyAngelStart = "SallyStagePlay/Angel/Start";
 
     // Werner Werman (act 1's attack cycle is rolled once and walked - but the level
     // skips leading Dash entries, so a Dash can never be the initial attack; the cherry
@@ -579,6 +581,56 @@ internal static class RngSpots {
     public const string DiceMemoryShotDelay = "DicePalace/MrChimes/ShotDelay";
 
 #if v1_3
+    // Esther Winchester. PatternString rows with randomized starts use compounds; single
+    // strings use StartPool radios. Sausage-train count/gap/link controls are intentionally
+    // not included because link selection is state-dependent and constrained.
+    public const string CowboyCartPattern = "FlyingCowboy/Phase1/CartPattern";
+    public const string CowboyCartStart = "FlyingCowboy/Phase1/CartStart";
+    public const string CowboySnakeShotCount = "FlyingCowboy/Phase1/SnakeShotCount";
+    public const string CowboySnakeShotCountStart = "FlyingCowboy/Phase1/SnakeShotCountStart";
+    public const string CowboySnakeOffset = "FlyingCowboy/Phase1/SnakeOffset";
+    public const string CowboySnakeOffsetStart = "FlyingCowboy/Phase1/SnakeOffsetStart";
+    public const string CowboySnakeWidth = "FlyingCowboy/Phase1/SnakeWidth";
+    public const string CowboySnakeWidthStart = "FlyingCowboy/Phase1/SnakeWidthStart";
+    public const string CowboyBackshotDelay = "FlyingCowboy/Phase1/BackshotDelay";
+    public const string CowboyBackshotDelayStart = "FlyingCowboy/Phase1/BackshotDelayStart";
+    public const string CowboyBackshotHigh = "FlyingCowboy/Phase1/BackshotHigh";
+    public const string CowboyBackshotHighStart = "FlyingCowboy/Phase1/BackshotHighStart";
+    public const string CowboyBackshotLow = "FlyingCowboy/Phase1/BackshotLow";
+    public const string CowboyBackshotLowStart = "FlyingCowboy/Phase1/BackshotLowStart";
+    public const string CowboyBackshotAnticipation = "FlyingCowboy/Phase1/BackshotAnticipation";
+    public const string CowboyBackshotAnticipationStart = "FlyingCowboy/Phase1/BackshotAnticipationStart";
+    public const string CowboyBackshotParry = "FlyingCowboy/Phase1/BackshotParry";
+    public const string CowboyBirdLanding = "FlyingCowboy/Phase1/BirdLanding";
+    public const string CowboyBirdLandingStart = "FlyingCowboy/Phase1/BirdLandingStart";
+    public const string CowboyBirdDelay = "FlyingCowboy/Phase1/BirdDelay";
+    public const string CowboyPhase2Pattern = "FlyingCowboy/Phase2/Overall";
+    public const string CowboyVacuumTop = "FlyingCowboy/Phase2/VacuumTop";
+    public const string CowboyVacuumBottom = "FlyingCowboy/Phase2/VacuumBottom";
+    public const string CowboyVacuumSide = "FlyingCowboy/Phase2/VacuumSide";
+    public const string CowboyVacuumCurve = "FlyingCowboy/Phase2/VacuumCurve";
+    public const string CowboyVacuumCurveStart = "FlyingCowboy/Phase2/VacuumCurveStart";
+    public const string CowboyVacuumDebrisType = "FlyingCowboy/Phase2/VacuumDebrisType";
+    public const string CowboyVacuumWarningDelay = "FlyingCowboy/Phase2/VacuumWarningDelay";
+    public const string CowboyRicochetDelay = "FlyingCowboy/Phase2/RicochetDelay";
+    public const string CowboyRicochetPosition = "FlyingCowboy/Phase2/RicochetPosition";
+    public const string CowboyRicochetSpeed = "FlyingCowboy/Phase2/RicochetSpeed";
+    public const string CowboyRicochetParry = "FlyingCowboy/Phase2/RicochetParry";
+    public const string CowboyCoinCount = "FlyingCowboy/Phase2/CoinCount";
+    public const string CowboyCoinHeight = "FlyingCowboy/Phase2/CoinHeight";
+    public const string CowboyCoinSpeed = "FlyingCowboy/Phase2/CoinSpeed";
+    public const string CowboySausageParry = "FlyingCowboy/Phase3/SausageParry";
+    public const string CowboySausageHeightTiming = "FlyingCowboy/Phase3/SausageHeightTiming";
+    public const string CowboyBeanPosition = "FlyingCowboy/Phase3/BeanPosition";
+    public const string CowboyBeanGroupDelay = "FlyingCowboy/Phase3/BeanGroupDelay";
+    public const string CowboyBeanExtend = "FlyingCowboy/Phase3/BeanExtend";
+    public const string CowboyCanBulletCount = "FlyingCowboy/Phase4/CanBulletCount";
+    public const string CowboyCanParry = "FlyingCowboy/Phase4/CanParry";
+    public const string CowboyCanBeanExtend = "FlyingCowboy/Phase4/CanBeanExtend";
+    public const string CowboyCanBeanTop = "FlyingCowboy/Phase4/CanBeanTop";
+    public const string CowboyCanBeanBottom = "FlyingCowboy/Phase4/CanBeanBottom";
+    public const string CowboyCanBeanSpeed = "FlyingCowboy/Phase4/CanBeanSpeed";
+
     // Glumstone The Giant. The platform removal order and movement-cycle start are
     // picked once per fight; movement delay re-rolls per movement group. The sock puppet
     // pop positions are flattened starts into the game's main/sub PatternString cycles.
@@ -1274,7 +1326,19 @@ internal static class RngSpots {
             SallyTeleportOffset, "Phase 1", "Teleport Offset", RngShape.StartPool, true, false,
             mode => SallyTeleportOptions(mode),
             "How far Sally's first teleport lands from center screen; she then walks the offset cycle with every further teleport."
-        )
+        ),
+        new RngSpot(
+            SallyAngelPattern, "Phase 3", "Angel Pattern", RngShape.Choice, true, false,
+            mode => SallyAngelPatternOptions(mode),
+            "One attack pattern is chosen when phase 3 starts and then walked in order. The start list only allows Meteor entries because the game advances to the next Meteor before the first attack. M = Meteor, L = Lightning, T = Big Wave."
+        ) { CompoundWith = SallyAngelStart, Badge = RngBadgeKind.Order, Available = mode => mode != Level.Mode.Easy,
+            CompoundStartOptions = (mode, patternIndex) => SallyAngelStartOptions(mode, patternIndex),
+            CompoundPrimaryLabel = "Pattern", CompoundSecondaryLabel = "Start at" },
+        new RngSpot(
+            SallyAngelStart, "Phase 3", "Angel Pattern Start", RngShape.Choice, true, false,
+            mode => new RngOption[0],
+            null
+        ) { CompoundSecondary = true, Available = mode => mode != Level.Mode.Easy }
     };
 
     public static readonly RngSpot[] Mouse = {
@@ -1552,6 +1616,164 @@ internal static class RngSpots {
     };
 
 #if v1_3
+    public static readonly RngSpot[] Cowboy = {
+        CowboyCompound(CowboyCartPattern, CowboyCartStart, "Phase 1", "Cart Attack Pattern",
+            mode => CowboyPatternOptions(mode, 0, state => state.cart.cartAttackString),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.cart.cartAttackString, row, CowboyCartLabel, attack => attack == "S"),
+            "One cart pattern is chosen and then walked in order (S = Snake, B = Beam, M = Hide). The first attack is always Snake, so only Snake entries can be selected as the start."),
+        CowboySecondary(CowboyCartStart, "Phase 1", "Cart Attack Pattern", null),
+
+        CowboyCompound(CowboySnakeShotCount, CowboySnakeShotCountStart, "Phase 1", "Snake Shot Count",
+            mode => CowboyPatternOptions(mode, 0, state => state.snakeAttack.shotsPerAttack),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.snakeAttack.shotsPerAttack, row, CowboyNumberLabel, null),
+            "The shot-count pattern used by the Snake attack, and the entry it begins on."),
+        CowboySecondary(CowboySnakeShotCountStart, "Phase 1", "Snake Shot Count", null),
+
+        CowboyCompound(CowboySnakeOffset, CowboySnakeOffsetStart, "Phase 1", "Snake Offset",
+            mode => CowboyPatternOptions(mode, 0, state => state.snakeAttack.snakeOffsetString),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.snakeAttack.snakeOffsetString, row, CowboyNumberLabel, null),
+            "The vertical offset applied to the pair of oil blobs relative to the player's position."),
+        CowboySecondary(CowboySnakeOffsetStart, "Phase 1", "Snake Offset", null),
+
+        CowboyCompound(CowboySnakeWidth, CowboySnakeWidthStart, "Phase 1", "Snake Width",
+            mode => CowboyPatternOptions(mode, 0, state => state.snakeAttack.snakeWidthString),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.snakeAttack.snakeWidthString, row, CowboyNumberLabel, null),
+            "The vertical separation between the two oil blobs in each Snake shot."),
+        CowboySecondary(CowboySnakeWidthStart, "Phase 1", "Snake Width", null),
+
+        CowboyCompound(CowboyBackshotDelay, CowboyBackshotDelayStart, "Phase 1", "Backshot Spawn Delay",
+            mode => CowboyPatternOptions(mode, 0, state => state.backshotEnemy.spawnDelay),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.backshotEnemy.spawnDelay, row, CowboyNumberLabel, null),
+            "The delay pattern before each backshot enemy appears."),
+        CowboySecondary(CowboyBackshotDelayStart, "Phase 1", "Backshot Spawn Delay", null),
+
+        CowboyCompound(CowboyBackshotHigh, CowboyBackshotHighStart, "Phase 1", "Backshot High Position",
+            mode => CowboyPatternOptions(mode, 0, state => state.backshotEnemy.highSpawnPosition),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.backshotEnemy.highSpawnPosition, row, CowboyNumberLabel, null),
+            "The vertical position cycle used when Esther is on the upper track."),
+        CowboySecondary(CowboyBackshotHighStart, "Phase 1", "Backshot High Position", null),
+
+        CowboyCompound(CowboyBackshotLow, CowboyBackshotLowStart, "Phase 1", "Backshot Low Position",
+            mode => CowboyPatternOptions(mode, 0, state => state.backshotEnemy.lowSpawnPosition),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.backshotEnemy.lowSpawnPosition, row, CowboyNumberLabel, null),
+            "The vertical position cycle used when Esther is on the lower track."),
+        CowboySecondary(CowboyBackshotLowStart, "Phase 1", "Backshot Low Position", null),
+
+        CowboyCompound(CowboyBackshotAnticipation, CowboyBackshotAnticipationStart, "Phase 1", "Backshot Anticipation",
+            mode => CowboyPatternOptions(mode, 0, state => state.backshotEnemy.anticipationStartDistance),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.backshotEnemy.anticipationStartDistance, row, CowboyNumberLabel, null),
+            "How early each backshot enemy begins its attack animation."),
+        CowboySecondary(CowboyBackshotAnticipationStart, "Phase 1", "Backshot Anticipation", null),
+
+        CowboyStartPool(CowboyBackshotParry, "Phase 1", "Backshot Bullet Parry",
+            mode => CowboySingleOptions(mode, 0, state => state.backshotEnemy.bulletParryString, CowboyParryLabel),
+            "Which regular/parryable outcome begins the backshot bullet cycle.", true, null),
+
+        CowboyCompound(CowboyBirdLanding, CowboyBirdLandingStart, "Phase 1", "Bird Landing Position",
+            mode => CowboyPatternOptions(mode, 0, state => state.bird.bulletLandingPosition),
+            (mode, row) => CowboyCompoundStartOptions(mode, 0, state => state.bird.bulletLandingPosition, row, CowboyBirdLandingLabel, null),
+            "The landing X position for the projectile dropped by each bird. Values above -400 result in the projectile being dropped upon it turning around."),
+        CowboySecondary(CowboyBirdLandingStart, "Phase 1", "Bird Landing Position", null),
+
+        CowboyFloat(CowboyBirdDelay, "Phase 1", "Bird Spawn Delay",
+            mode => CowboyFloatRange(mode, 0, state => state.bird.spawnDelayRange),
+            "The delay before each bird spawn attempt.", null),
+
+        CowboyStartPool(CowboyPhase2Pattern, "Phase 2", "Overall Pattern",
+            mode => CowboyPhase2PatternOptions(mode),
+            "Which attack begins the recurring phase-2 cycle after the forced transition Vacuum.", true, null),
+
+        /*
+        CowboyStartPool(CowboyVacuumTop, "Phase 2", "Vacuum Top Pattern",
+            mode => CowboyRowOptions(mode, 1, state => state.debris.debrisTopSpawn),
+            "The top-debris row used by the first normal Vacuum attack; later Vacuum attacks advance through the rows.", false, null),
+        CowboyStartPool(CowboyVacuumBottom, "Phase 2", "Vacuum Bottom Pattern",
+            mode => CowboyRowOptions(mode, 1, state => state.debris.debrisBottomSpawn),
+            "The bottom-debris row used by the first normal Vacuum attack; later Vacuum attacks advance through the rows.", false, null),
+        CowboyStartPool(CowboyVacuumSide, "Phase 2", "Vacuum Side Pattern",
+            mode => CowboyRowOptions(mode, 1, state => state.debris.debrisSideSpawn),
+            "The side-debris row used by the first normal Vacuum attack; later Vacuum attacks advance through the rows.", false, null),
+
+        CowboyCompound(CowboyVacuumCurve, CowboyVacuumCurveStart, "Phase 2", "Vacuum Curve Pattern",
+            mode => CowboyPatternOptions(mode, 1, state => state.debris.debrisCurveShotString),
+            (mode, row) => CowboyCompoundStartOptions(mode, 1, state => state.debris.debrisCurveShotString, row, CowboyCurveLabel, null),
+            "The curved-debris shot pattern and the entry it begins on."),
+        CowboySecondary(CowboyVacuumCurveStart, "Phase 2", "Vacuum Curve Pattern", null),
+
+        CowboyStartPool(CowboyVacuumDebrisType, "Phase 2", "Vacuum Debris Type",
+            mode => CowboySingleOptions(mode, 1, state => state.debris.debrisTypeString, CowboyDebrisTypeLabel),
+            "The debris-size cycle used during each Vacuum attack.", true, null),
+        CowboyFloat(CowboyVacuumWarningDelay, "Phase 2", "Vacuum Warning Delay",
+            mode => CowboyFloatRange(mode, 1, state => state.debris.warningDelayRange),
+            "The delay before each normal Vacuum attack begins pulling debris.", null),
+        */
+
+        CowboyStartPool(CowboyRicochetDelay, "Phase 2", "Ricochet Delay",
+            mode => CowboySingleOptions(mode, 1, state => state.ricochet.rainDelayString, CowboyNumberLabel),
+            "The delay cycle used for each Ricochet attack.", true, null),
+        CowboyStartPool(CowboyRicochetPosition, "Phase 2", "Ricochet Position",
+            mode => CowboySingleOptions(mode, 1, state => state.ricochet.rainSpawnString, CowboyNumberLabel),
+            "The horizontal spawn-position cycle used for each Ricochet attack.", true, null),
+        CowboyStartPool(CowboyRicochetSpeed, "Phase 2", "Ricochet Speed",
+            mode => CowboySingleOptions(mode, 1, state => state.ricochet.rainSpeedString, CowboyNumberLabel),
+            "The speed cycle used for each Ricochet attack.", true, null),
+        CowboyStartPool(CowboyRicochetParry, "Phase 2", "Ricochet Parry",
+            mode => CowboySingleOptions(mode, 1, state => state.ricochet.splitParryString, CowboyParryLabel),
+            "The regular/parryable cycle for Ricochet debris.", true, null),
+        /*
+        CowboyChoice(CowboyCoinCount, "Phase 2", "Coin Count",
+            mode => CowboyCountOptions(mode, 1, state => state.ricochet.coinCountRange),
+            "How many coins appear in each Ricochet coin volley.", null),
+        CowboyFloat(CowboyCoinHeight, "Phase 2", "Coin Height",
+            mode => CowboyFloatRange(mode, 1, state => state.ricochet.coinHeightRange),
+            "The apex height rolled independently for each coin.", null),
+        CowboyFloat(CowboyCoinSpeed, "Phase 2", "Coin Horizontal Speed",
+            mode => CowboyFloatRange(mode, 1, state => state.ricochet.coinSpeedXRange),
+            "The horizontal speed rolled independently for each coin.", null),
+        */
+
+        CowboyStartPool(CowboySausageParry, "Phase 3", "Sausage Bullet Parry",
+            mode => CowboySingleOptions(mode, 2, state => state.sausageRun.bulletParry, CowboyParryLabel),
+            "The regular/parryable cycle for the sausage turret's bullets.", true, null),
+        CowboyStartPool(CowboySausageHeightTiming, "Phase 3", "Sausage Height Timing",
+            mode => CowboyFirstRowOptions(mode, 2, state => state.sausageRun.timeTillSwitch, CowboyNumberLabel),
+            "The delay cycle between ground/flying height changes.", true, null),
+        CowboyOnceChoice(CowboyBeanPosition, "Phase 3", "Bean Position Pattern",
+            mode => CowboyBeanPositionPatternOptions(mode),
+            "One bean-position row is chosen for phase 3 and then walked from its first entry.", null),
+        CowboyStartPool(CowboyBeanGroupDelay, "Phase 3", "Bean Group Delay",
+            mode => CowboyFirstRowOptions(mode, 2, state => state.sausageRun.groupBeansDelayString, CowboyNumberLabel),
+            "The delay cycle used between groups of beans.", true, null),
+        CowboyStartPool(CowboyBeanExtend, "Phase 3", "Bean Extend Timer",
+            mode => CowboySingleOptions(mode, 2, state => state.sausageRun.beansExtendTimer, CowboyNumberLabel),
+            "How long each phase-3 bean waits before extending.", true, null),
+
+        CowboyStartPool(CowboyCanBulletCount, "Phase 4", "Can Bullet Count",
+            mode => CowboyFirstRowOptions(mode, 3, state => state.can.bulletCount, CowboyNumberLabel),
+            "The bullet-count cycle used by each Can volley.", true,
+            mode => mode != Level.Mode.Easy),
+        CowboyStartPool(CowboyCanParry, "Phase 4", "Can Bullet Parry",
+            mode => CowboySingleOptions(mode, 3, state => state.can.bulletParryString, CowboyParryLabel),
+            "The regular/parryable cycle for Can bullets.", true, mode => mode != Level.Mode.Easy),
+        /*
+        CowboyStartPool(CowboyCanBeanExtend, "Phase 4", "Can Bean Extend Timer",
+            mode => CowboySingleOptions(mode, 3, state => state.can.beanCanExtendTimer, CowboyNumberLabel),
+            "How long each trigger-zone bean waits before extending.", true, mode => mode != Level.Mode.Easy),
+        CowboyStartPool(CowboyCanBeanTop, "Phase 4", "Can Bean Top Position",
+            mode => CowboyFirstRowOptions(mode, 3, state => state.can.beanCanPostionUpper, CowboyBeanPositionLabel),
+            "The bean position cycle used when a player stands in an upper trigger zone.", true,
+            mode => mode != Level.Mode.Easy),
+        CowboyStartPool(CowboyCanBeanBottom, "Phase 4", "Can Bean Bottom Position",
+            mode => CowboyFirstRowOptions(mode, 3, state => state.can.beanCanPositionLower, CowboyBeanPositionLabel),
+            "The bean position cycle used when a player stands in a lower trigger zone.", true,
+            mode => mode != Level.Mode.Easy),
+        CowboyFloat(CowboyCanBeanSpeed, "Phase 4", "Can Bean Speed",
+            mode => CowboyFloatRange(mode, 3, state => state.can.beanCanSpeed),
+            "The speed rolled independently for each trigger-zone bean.",
+            mode => mode != Level.Mode.Easy)
+        */
+    };
+
     public static readonly RngSpot[] OldMan = {
         new RngSpot(
             OldManMainPattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
@@ -1735,6 +1957,7 @@ internal static class RngSpots {
         all.AddRange(Train);
         all.AddRange(DicePalace);
 #if v1_3
+        all.AddRange(Cowboy);
         all.AddRange(OldMan);
         all.AddRange(SnowCult);
         all.AddRange(Airplane);
@@ -1805,6 +2028,7 @@ internal static class RngSpots {
 #if v1_3
         ,
         { "OldMan", "Glumstone The Giant" },
+        { "FlyingCowboy", "Esther Winchester" },
         { "SnowCult", "Mortimer Freeze" },
         { "Airplane", "The Howling Aces" },
         { "RumRunners", "The Moonshine Mob" },
@@ -3332,6 +3556,63 @@ internal static class RngSpots {
         return new RngOption[0];
     }
 
+    private static RngOption[] SallyAngelPatternOptions(Level.Mode mode) {
+        try {
+            LevelProperties.SallyStagePlay.State[] states = SallyStatesFor(mode);
+            if (states.Length < 3) {
+                return new RngOption[0];
+            }
+            string[] rows = states[2].general.attackString;
+            RngOption[] options = new RngOption[rows.Length];
+            for (int i = 0; i < rows.Length; i++) {
+                string[] attacks = rows[i].Split(new[] { ',' });
+                string[] labels = new string[attacks.Length];
+                for (int j = 0; j < attacks.Length; j++) {
+                    labels[j] = attacks[j].Trim();
+                }
+                options[i] = new RngOption(string.Join(" ", labels), i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    public static RngOption[] SallyAngelStartOptions(Level.Mode mode, int patternIndex) {
+        try {
+            LevelProperties.SallyStagePlay.State[] states = SallyStatesFor(mode);
+            if (states.Length < 3) {
+                return new RngOption[0];
+            }
+            string[] rows = states[2].general.attackString;
+            if (patternIndex < 0 || patternIndex >= rows.Length) {
+                return new RngOption[0];
+            }
+            string[] attacks = rows[patternIndex].Split(new[] { ',' });
+            RngOption[] options = new RngOption[attacks.Length];
+            for (int i = 0; i < attacks.Length; i++) {
+                string attack = attacks[i].Trim();
+                options[i] = new RngOption(SallyAngelAttackLabel(attack), i, attack == "M");
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static string SallyAngelAttackLabel(string attack) {
+        switch (attack) {
+            case "M":
+                return "Meteor";
+            case "L":
+                return "Lightning";
+            case "T":
+                return "Big Wave";
+            default:
+                return attack;
+        }
+    }
+
     // ------------------------------------------------------------------
     // Werner Werman option enumeration. The per-difficulty state data
     // comes from LevelProperties.Mouse.GetMode(mode); the Main state holds
@@ -4443,6 +4724,282 @@ internal static class RngSpots {
     }
 
 #if v1_3
+    // Esther Winchester -----------------------------------------------------
+
+    private static readonly Dictionary<Level.Mode, LevelProperties.FlyingCowboy.State[]> CowboyStatesCache =
+        new Dictionary<Level.Mode, LevelProperties.FlyingCowboy.State[]>();
+
+    private static LevelProperties.FlyingCowboy.State[] CowboyStatesFor(Level.Mode mode) {
+        LevelProperties.FlyingCowboy.State[] states;
+        if (CowboyStatesCache.TryGetValue(mode, out states)) {
+            return states;
+        }
+        try {
+            LevelProperties.FlyingCowboy properties = LevelProperties.FlyingCowboy.GetMode(mode);
+            states = (LevelProperties.FlyingCowboy.State[])FindField(
+                typeof(LevelProperties.FlyingCowboy), "states").GetValue(properties);
+        } catch (Exception) {
+            states = new LevelProperties.FlyingCowboy.State[0];
+        }
+        CowboyStatesCache[mode] = states;
+        return states;
+    }
+
+    private static LevelProperties.FlyingCowboy.State CowboyState(Level.Mode mode, int index) {
+        LevelProperties.FlyingCowboy.State[] states = CowboyStatesFor(mode);
+        return index >= 0 && index < states.Length ? states[index] : null;
+    }
+
+    private static RngSpot CowboyCompound(string id, string startId, string group, string label,
+        Func<Level.Mode, RngOption[]> options, Func<Level.Mode, int, RngOption[]> startOptions,
+        string hint, Func<Level.Mode, bool> available = null) {
+        RngSpot spot = new RngSpot(id, group, label, RngShape.Choice, true, false, options, hint) {
+            CompoundWith = startId,
+            Badge = RngBadgeKind.Order,
+            CompoundStartOptions = startOptions,
+            CompoundPrimaryLabel = "Pattern",
+            CompoundSecondaryLabel = "Start at",
+            Available = available
+        };
+        return spot;
+    }
+
+    private static RngSpot CowboySecondary(string id, string group, string label, Func<Level.Mode, bool> available) {
+        return new RngSpot(id, group, label + " Entry", RngShape.Choice, true, false,
+            mode => new RngOption[0], null) {
+            CompoundSecondary = true,
+            Available = available
+        };
+    }
+
+    private static RngSpot CowboyStartPool(string id, string group, string label,
+        Func<Level.Mode, RngOption[]> options, string hint, bool preIncrement, Func<Level.Mode, bool> available) {
+        return new RngSpot(id, group, label, RngShape.StartPool, true, preIncrement, options, hint) {
+            Available = available
+        };
+    }
+
+    private static RngSpot CowboyFloat(string id, string group, string label,
+        Func<Level.Mode, RngFloatRange> range, string hint, Func<Level.Mode, bool> available) {
+        return new RngSpot(id, group, label, RngShape.Float, true, range, hint) {
+            PerEvent = true,
+            Available = available
+        };
+    }
+
+    private static RngSpot CowboyChoice(string id, string group, string label,
+        Func<Level.Mode, RngOption[]> options, string hint, Func<Level.Mode, bool> available) {
+        return new RngSpot(id, group, label, RngShape.Choice, true, false, options, hint) {
+            PerEvent = true,
+            Available = available
+        };
+    }
+
+    private static RngSpot CowboyOnceChoice(string id, string group, string label,
+        Func<Level.Mode, RngOption[]> options, string hint, Func<Level.Mode, bool> available) {
+        return new RngSpot(id, group, label, RngShape.Choice, true, false, options, hint) {
+            PerEvent = true,
+            Badge = RngBadgeKind.Once,
+            OncePerFight = true,
+            Available = available
+        };
+    }
+
+    private static RngOption[] CowboyPatternOptions(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, string[]> pick) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, stateIndex);
+            string[] rows = state == null ? null : pick(state);
+            if (rows == null) {
+                return new RngOption[0];
+            }
+            RngOption[] options = new RngOption[rows.Length];
+            for (int i = 0; i < rows.Length; i++) {
+                options[i] = new RngOption(CowboyRowLabel(rows[i]), i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] CowboyRowOptions(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, string[]> pick) {
+        return CowboyPatternOptions(mode, stateIndex, pick);
+    }
+
+    private static RngOption[] CowboyFirstRowOptions(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, string[]> pick, Func<string, string> label) {
+        return CowboyCompoundStartOptions(mode, stateIndex, pick, 0, label, null);
+    }
+
+    private static RngOption[] CowboyBeanPositionPatternOptions(Level.Mode mode) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, 2);
+            string[] rows = state == null ? null : state.sausageRun.beansPositionString;
+            if (rows == null) {
+                return new RngOption[0];
+            }
+            return SetOptions(rows.Length);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] CowboyCompoundStartOptions(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, string[]> pick, int rowIndex,
+        Func<string, string> label, Func<string, bool> selectable) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, stateIndex);
+            string[] rows = state == null ? null : pick(state);
+            if (rows == null || rowIndex < 0 || rowIndex >= rows.Length) {
+                return new RngOption[0];
+            }
+            string[] entries = rows[rowIndex].Split(new[] { ',' });
+            RngOption[] options = new RngOption[entries.Length];
+            for (int i = 0; i < entries.Length; i++) {
+                string entry = entries[i].Trim();
+                bool canSelect = selectable == null || selectable(entry);
+                options[i] = new RngOption(label(entry), i, canSelect);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] CowboySingleOptions(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, string> pick, Func<string, string> label) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, stateIndex);
+            string value = state == null ? null : pick(state);
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            string[] entries = value.Split(new[] { ',' });
+            RngOption[] options = new RngOption[entries.Length];
+            for (int i = 0; i < entries.Length; i++) {
+                options[i] = new RngOption(label(entries[i].Trim()), i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngFloatRange CowboyFloatRange(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, MinMax> pick) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, stateIndex);
+            if (state != null) {
+                MinMax range = pick(state);
+                return new RngFloatRange(range.min, range.max, 0.05f, (range.min + range.max) / 2f);
+            }
+        } catch (Exception) {
+        }
+        return new RngFloatRange(0f, 1f, 0.05f, 0.5f);
+    }
+
+    private static RngOption[] CowboyCountOptions(Level.Mode mode, int stateIndex,
+        Func<LevelProperties.FlyingCowboy.State, MinMax> pick) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, stateIndex);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            MinMax range = pick(state);
+            int min = (int)range.min;
+            int max = (int)range.max;
+            RngOption[] options = new RngOption[Math.Max(0, max - min)];
+            for (int i = 0; i < options.Length; i++) {
+                options[i] = new RngOption((min + i).ToString(), i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] CowboyPhase2PatternOptions(Level.Mode mode) {
+        try {
+            LevelProperties.FlyingCowboy.State state = CowboyState(mode, 1);
+            if (state == null || state.patterns == null) {
+                return new RngOption[0];
+            }
+            RngOption[] options = new RngOption[state.patterns.Length];
+            for (int i = 0; i < options.Length; i++) {
+                options[i] = new RngOption(
+                    state.patterns[i] == LevelProperties.FlyingCowboy.Pattern.Vacuum ? "Vacuum" : "Ricochet", i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static string CowboyRowLabel(string row) {
+        string[] entries = row.Split(new[] { ',' });
+        for (int i = 0; i < entries.Length; i++) {
+            entries[i] = entries[i].Trim();
+        }
+        return string.Join(" ", entries);
+    }
+
+    private static string CowboyNumberLabel(string value) {
+        return value;
+    }
+
+    private static string CowboyCartLabel(string value) {
+        switch (value) {
+            case "S":
+                return "Snake";
+            case "B":
+                return "Beam";
+            case "M":
+                return "Hide";
+            default:
+                return value;
+        }
+    }
+
+    private static string CowboyParryLabel(string value) {
+        return value == "P" ? "Parry" : "Regular";
+    }
+
+    private static string CowboyDebrisTypeLabel(string value) {
+        switch (value) {
+            case "1":
+                return "Large";
+            case "2":
+                return "Medium";
+            case "3":
+                return "Small";
+            default:
+                return value;
+        }
+    }
+
+    private static string CowboyBirdLandingLabel(string value) {
+        return value;
+    }
+
+    private static string CowboyCurveLabel(string value) {
+        string[] parts = value.Split(new[] { ':' });
+        if (parts.Length == 2) {
+            string side = parts[0] == "B" ? "Bottom" : parts[0] == "T" ? "Top" : parts[0];
+            return side + " " + parts[1];
+        }
+        return value;
+    }
+
+    private static string CowboyBeanPositionLabel(string value) {
+        string[] parts = value.Split(new[] { ':' });
+        if (parts.Length == 2) {
+            return parts[0] + " / " + (parts[1] == "U" ? "Up" : "Down");
+        }
+        return value;
+    }
+
     // Glumstone The Giant -------------------------------------------------
 
     private static LevelProperties.OldMan.State OldManState(Level.Mode mode, int index) {
