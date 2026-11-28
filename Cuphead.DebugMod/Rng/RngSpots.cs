@@ -571,9 +571,12 @@ internal static class RngSpots {
     public const string DiceRouletteOverall = "DicePalace/Roulette/Overall";
     public const string DiceRouletteTwirl = "DicePalace/Roulette/TwirlAmount";
     public const string DiceMemoryCardSet = "DicePalace/MrChimes/CardSequence";
+    public const string DiceMemoryAnglePattern = "DicePalace/MrChimes/AnglePattern";
+    public const string DiceMemoryAngleStart = "DicePalace/MrChimes/StartingAngle";
     public const string DiceMemoryAngle = "DicePalace/MrChimes/Angle";
     public const string DiceMemoryMaxCount = "DicePalace/MrChimes/BounceCount";
     public const string DiceMemoryAngleAdd = "DicePalace/MrChimes/AngleAddition";
+    public const string DiceMemoryShotDelay = "DicePalace/MrChimes/ShotDelay";
 
 #if v1_3
     // Glumstone The Giant. All three rolls differ per difficulty. The platform removal
@@ -1450,7 +1453,8 @@ internal static class RngSpots {
             TrainPumpkinSide, "Main", "Pumpkin Side", RngShape.Choice, true, false,
             mode => Fixed("Left", "Right"),
             "Which side the first pumpkin drops from; the pumpkins then strictly alternate sides for the whole fight."
-        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true,
+            Available = mode => mode != Level.Mode.Easy },
         new RngSpot(
             TrainStartingGhoul, "Lollipop Ghoul", "Starting Ghoul", RngShape.Choice, true, false,
             mode => Fixed("Left", "Right"),
@@ -1510,20 +1514,38 @@ internal static class RngSpots {
             "The card layout used for the whole matching game, picked once per fight (1 = Cuphead/Chips, 2 = Flowers/Shield, 3 = Spindle/Mugman)."
         ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
         new RngSpot(
-            DiceMemoryAngle, "Mr. Chimes", "Angle", RngShape.Choice, true, false,
+            DiceMemoryAnglePattern, "Mr. Chimes", "Angle Pattern", RngShape.Choice, true, false,
+            mode => DiceMemoryRows(mode, state => state.stuffedToy.angleString),
+            "The fight picks one angle row once; Starting Angle chooses its initial entry. Wrong guesses then advance through that row in order."
+        ) { CompoundWith = DiceMemoryAngleStart, Badge = RngBadgeKind.Order,
+            Available = mode => mode != Level.Mode.Hard,
+            CompoundStartOptions = (mode, patternIndex) => DiceMemoryRowOptions(mode, patternIndex, state => state.stuffedToy.angleString),
+            CompoundPrimaryLabel = "Angle pattern", CompoundSecondaryLabel = "Starting angle" },
+        new RngSpot(
+            DiceMemoryAngleStart, "Mr. Chimes", "Starting Angle", RngShape.Choice, true, false,
+            mode => new RngOption[0],
+            null
+        ) { CompoundSecondary = true, Available = mode => mode != Level.Mode.Hard },
+        new RngSpot(
+            DiceMemoryAngle, "Mr. Chimes", "Angle", RngShape.StartPool, true, false,
             mode => DiceMemoryFirstRow(mode, state => state.stuffedToy.angleString),
-            "The stuffed toy's starting bounce angle; the exact value follows whichever angle row the fight rolls."
-        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+            "The stuffed toy's initial angle. After a wrong guess, it advances to the next angle in the row."
+        ) { Available = mode => mode == Level.Mode.Hard },
         new RngSpot(
-            DiceMemoryMaxCount, "Mr. Chimes", "Bounce Count", RngShape.Choice, true, false,
+            DiceMemoryMaxCount, "Mr. Chimes", "Bounce Count", RngShape.StartPool, true, true,
             mode => DiceMemoryFirstRow(mode, state => state.stuffedToy.bounceCount),
-            "How many bounces the toy makes before re-aiming, starting from the first bounce."
-        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+            "How many bounces pass before Angle Addition advances; the 2/4 cycle then alternates. Expert only, because other difficulties add 0 degrees."
+        ) { Available = mode => mode == Level.Mode.Hard },
         new RngSpot(
-            DiceMemoryAngleAdd, "Mr. Chimes", "Angle Addition", RngShape.Choice, true, false,
+            DiceMemoryAngleAdd, "Mr. Chimes", "Angle Addition", RngShape.StartPool, true, true,
             mode => DiceMemoryFirstRow(mode, state => state.stuffedToy.angleAdditionString),
-            "The angle adjustment applied when the toy re-aims after each bounce."
-        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true, Available = mode => mode == Level.Mode.Hard }
+            "The first angle adjustment applied when the bounce-count cycle advances, or early after a wrong guess; later adjustments follow the fixed cycle. Expert only."
+        ) { Available = mode => mode == Level.Mode.Hard },
+        new RngSpot(
+            DiceMemoryShotDelay, "Mr. Chimes", "Shot Delay", RngShape.Float, true,
+            mode => DiceMemoryShotDelayRange(mode),
+            "The delay between the stuffed toy's shots, re-rolled for every shot."
+        ) { PerEvent = true }
     };
 
 #if v1_3
@@ -4364,19 +4386,42 @@ internal static class RngSpots {
     }
 
     private static RngOption[] DiceMemoryFirstRow(Level.Mode mode, Func<LevelProperties.DicePalaceFlyingMemory.State, string[]> pick) {
+        return DiceMemoryRowOptions(mode, 0, pick);
+    }
+
+    private static RngOption[] DiceMemoryRowOptions(Level.Mode mode, int rowIndex,
+        Func<LevelProperties.DicePalaceFlyingMemory.State, string[]> pick) {
         try {
-            LevelProperties.DicePalaceFlyingMemory.State state = State<LevelProperties.DicePalaceFlyingMemory.State>(mode, typeof(LevelProperties.DicePalaceFlyingMemory), 0);
+            LevelProperties.DicePalaceFlyingMemory.State state = State<LevelProperties.DicePalaceFlyingMemory.State>(
+                mode, typeof(LevelProperties.DicePalaceFlyingMemory), 0);
             if (state == null) {
                 return new RngOption[0];
             }
             string[] rows = pick(state);
-            if (rows == null || rows.Length == 0) {
+            if (rows == null || rowIndex < 0 || rowIndex >= rows.Length) {
                 return new RngOption[0];
             }
-            return NamedOptions(rows[0].Split(new[] { ',' }));
+            string[] entries = rows[rowIndex].Split(new[] { ',' });
+            for (int i = 0; i < entries.Length; i++) {
+                entries[i] = entries[i].Trim();
+            }
+            return NamedOptions(entries);
         } catch (Exception) {
         }
         return new RngOption[0];
+    }
+
+    private static RngFloatRange DiceMemoryShotDelayRange(Level.Mode mode) {
+        try {
+            LevelProperties.DicePalaceFlyingMemory.State state = State<LevelProperties.DicePalaceFlyingMemory.State>(
+                mode, typeof(LevelProperties.DicePalaceFlyingMemory), 0);
+            if (state != null) {
+                MinMax range = state.stuffedToy.shotDelayRange;
+                return new RngFloatRange(range.min, range.max, 0.05f, (range.min + range.max) / 2f);
+            }
+        } catch (Exception) {
+        }
+        return new RngFloatRange(1.4f, 3.3f, 0.05f, 2.35f);
     }
 
 #if v1_3

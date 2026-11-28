@@ -1,0 +1,259 @@
+# AGENTS.md
+
+Repository-specific guidance for working on Cuphead.DebugMod.
+
+## Project overview
+
+Cuphead.DebugMod is a BepInEx mod for Cuphead targeting `.NET Framework 3.5`. It supports four game versions through one source tree:
+
+- `1.0` → `v1_0`, Unity 5.6 reference group `1.0~1.1`
+- `1.1` → `v1_1`, Unity 5.6 reference group `1.0~1.1`
+- `1.2` → `v1_2`, Unity 2017.4 reference group `1.2`
+- `1.3+` → `v1_3`, Unity 2017.4 reference group `1.3+`
+
+The `1.0` and `1.1` configurations compile against the same `libs/1.0~1.1/Assembly-CSharp-nstrip.dll`. APIs introduced in 1.1 may therefore need reflection when the same source must compile in both configurations.
+
+DLC stages and types do not exist before 1.3. Wrap DLC catalog entries, selectors, enums, and related code in `#if v1_3`.
+
+## User preferences and hard requirements
+
+- Preserve **100% vanilla accuracy**. Only expose values, sequences, and combinations the unmodified game can produce.
+- Default to separate settings per difficulty. Do not merge Regular/Expert settings merely because their data is identical unless the user explicitly asks for a shared setting.
+- Do not add numbered suffixes such as `01`, `02`, or `#3` to pattern labels.
+- Do not end selection names with `Start`. Prefer names such as `First Attack`, `Starting Location`, or `Pattern`.
+- Prefer intuitive game-facing names over internal enum names when the user has established a naming preference.
+- Keep Random as the default. A configured value is an explicit pin, not a replacement for the notion of natural randomness.
+- New per-event plan steps default to `Random` (`-1`), never to a stale or out-of-range previous value.
+- Reuse existing UI components and badges. Avoid one-off visual implementations for new bosses.
+- Keep fonts, colors, icons, sizing, and other styling centralized in `MenuTheme.cs` and `UiIcons.cs` so a human can restyle the menu without touching behavior.
+- Respect planning-only requests. When the user asks for research or a plan without implementation, do not edit code.
+- Avoid unrelated changes and do not overwrite the user's local fixes. Check `git status`/diff before broad refactors.
+- If diagnostics are needed, add focused logs, use them to identify the issue, then remove them before finishing.
+
+## RNG menu architecture
+
+### Catalog and definitions
+
+- [`Rng/RngSpots.cs`](Cuphead.DebugMod/Rng/RngSpots.cs)
+  - `RngShape`: `StartPool`, `Choice`, `Float`
+  - `RngUi`: editor selection (`Derived`, `Radio`, `CompoundStart`, `IndexedPattern`, `SequenceCompound`)
+  - `RngBadgeKind`: visual/tooltip classification
+  - `RngSpot`: one controllable RNG point
+  - `RngOption`: label/value/selectability, optionally multi-column
+  - Per-boss spot arrays, stage labels, option enumeration, and `BuildAll()`
+- Enumerate labels/counts from `LevelProperties.*.GetMode()` whenever possible. Labels must not drift from the game data.
+- Use `OnlyFor` when a setting exists only on some difficulties.
+- Use `PerDifficulty` when the game data or user-facing setting differs by difficulty.
+
+### Runtime resolution
+
+- [`Rng/RngState.cs`](Cuphead.DebugMod/Rng/RngState.cs)
+  - `Index(...)` resolves integer spots
+  - `Float(...)` resolves numeric spots
+  - Passes the vanilla result through untouched when unconfigured
+  - Handles profile pools, per-event sequences, looping tails, and pattern forms
+  - `ResetSession()` clears per-fight counters on level/profile changes
+- Never call `Rand.Bool()`, `Random.Range`, etc. merely to replace an unconfigured vanilla roll. That shifts the vanilla RNG stream.
+- A configured weighted pick may consume additional randomness, but an unconfigured spot must not.
+
+### Profiles and persistence
+
+- [`Rng/RngProfiles.cs`](Cuphead.DebugMod/Rng/RngProfiles.cs)
+  - Built-in `Vanilla` and `Perfect RNG (1.1+ Any%)` profiles
+  - Editable `Custom` profile
+  - Persistence in `BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg`
+  - Pattern forms and weighted form sets
+- When migrating a legacy Perfect preset, preserve its intent under the new option semantics. If option values changed meaning, update the preset explicitly.
+
+### UI
+
+- [`Menu/RngPage.cs`](Cuphead.DebugMod/Menu/RngPage.cs)
+  - Page rendering and `BuildSpotEditor(...)` dispatch
+  - Card implementations for pattern, float, compound, indexed, sequence, and forms editors
+- [`Menu/RngCardUi.cs`](Cuphead.DebugMod/Menu/RngCardUi.cs)
+  - Shared card headers, badges, hints, radio lists, column measurement, and expandable block headers
+- [`Menu/SequenceUi.cs`](Cuphead.DebugMod/Menu/SequenceUi.cs)
+  - Shared cycler/float rows, Random/Repeat/Remove controls, plan steps, pips, and paste editor
+- [`Menu/Ui.cs`](Cuphead.DebugMod/Menu/Ui.cs)
+  - Low-level uGUI construction and placement helpers
+- [`Menu/MenuTheme.cs`](Cuphead.DebugMod/Menu/MenuTheme.cs)
+  - Fonts, colors, dimensions, badges, outlines, and other style values
+- [`Menu/UiIcons.cs`](Cuphead.DebugMod/Menu/UiIcons.cs)
+  - Shared badge/icon sprites
+
+Layout is intentionally manual rather than based on Unity LayoutGroups so it behaves consistently on Unity 5.6 and 2017.4.
+
+The sidebar uses manual wheel/drag scrolling because Rewired's input module does not reliably deliver `ScrollRect` wheel events.
+
+## Choosing the correct RNG control
+
+Classify the actual game consumption before adding a spot.
+
+| Game behavior | Required UI/runtime model |
+|---|---|
+| Random index into a fixed list that is then walked | `StartPool` radio; use `preIncrement` only if the consumer advances before reading |
+| One list is chosen, then a start inside that list | `CompoundStart`: list/order picker + dynamic start radio |
+| Independent re-roll every attack/event | `Choice` + `PerEvent`: cycler, Random checkbox, plans, Repeat |
+| One independent roll per fight | `Choice` + `PerEvent` + `OncePerFight`: Baroness-style cycler, no plans |
+| Numeric range re-rolled per event | `Float` + `PerEvent` |
+| Pattern and starting location re-rolled together per round | `SequenceCompound`: one block per round |
+| Only part of a fixed list can be the initial value | `StartPool` + `Restricted`; gray out impossible rows |
+| Per-pass pattern pick plus once-per-fight walked index | `IndexedPattern` |
+
+### Pre-increment rules
+
+- `AbstractLevelState.NextPattern` increments before returning, so most Overall Pattern spots use `preIncrement: true`.
+- `PatternString.Pop*` methods also increment before reading.
+- Direct index reads, such as `spreadFishPinkIndex` or the yellow-dot `mainIndex`, use `preIncrement: false`.
+- When replacing a walked cycle with a fixed array, store the entry immediately before the desired first entry.
+
+## Harmony patching guidance
+
+### Prefer wholesale coroutine replacement
+
+When modifying logic in the middle of a function:
+
+1. Compare the function in all four `Disassembly_*` folders.
+2. If identical, replace it wholesale.
+3. If only APIs differ, use a shared replacement with `#if v1_0 || v1_1` / `#else` parsing or calls.
+4. If behavior differs substantially, provide version-gated replacements.
+
+This is more robust than large IL transformations and easier to audit.
+
+### Outer iterator prefix pitfall
+
+A Harmony prefix on a compiler-generated outer iterator method may not run reliably. This was observed with `PirateLevel.peashot_cr`.
+
+Reliable alternatives:
+
+- Patch the non-iterator starter method when one exists.
+- Patch the caller iterator's `MoveNext` and redirect the call to a replacement coroutine.
+- Hook the iterator `MoveNext` directly for a small, well-defined roll replacement.
+
+Examples:
+
+- `PiratePatternSelector` redirects `nextPattern_cr`'s call to the controlled peashot coroutine.
+- `FlyingMermaidPatternSelector` redirects `check_parts_cr`'s call to the controlled yellow-dot coroutine.
+
+### ILManipulator policy
+
+Use IL manipulation only for small, surgical changes such as:
+
+- Replacing one `Random.Range` result with a `RngState` resolver
+- Redirecting one coroutine call
+- Replacing a single field store
+
+Avoid large IL rewrites. Always pass the original value into `RngState` so vanilla remains untouched when unconfigured.
+
+### Iterator timing
+
+Initial iterator code may execute synchronously when `StartCoroutine` is called. A postfix on a starter can be too late to affect initial field stores. Hook the initial store or replace the coroutine.
+
+## Disassembly research checklist
+
+For every boss/setting:
+
+1. Read `LevelProperties.<Boss>.GetMode()` for every difficulty.
+2. Read the actor/level code that consumes the value.
+3. Determine whether the value is:
+   - rolled once per fight,
+   - rolled once per phase,
+   - re-rolled per attack,
+   - a start index into a walked list,
+   - a list choice plus a start,
+   - a `PatternString` main/sub roll,
+   - a `MinMax` float/int.
+4. Verify enum declaration order. Never assume enum numeric order from the order of names in a pattern list.
+5. Check for skipped/restricted entries and duplicate values.
+6. Compare all four disassemblies.
+7. Check whether the attack exists on each difficulty.
+
+### Common decompiler traps
+
+- `new Pattern[N]` with fewer assignments leaves trailing elements at the enum's default value, usually `0`.
+- `AbstractLevelState.patterns` is the **chosen** pattern list, not the original list-of-lists. The constructor consumes the list-choice roll.
+- `MinMax.RandomInt()` calls `Random.Range((int)min, (int)max)`, so the upper bound is **exclusive**.
+- CSV strings must be split before counting entries. String length includes commas and whitespace.
+- `PatternString` constructors randomize main/sub indexes, then `Pop*` pre-increments.
+- Some fields/APIs exist in 1.1 runtime but not in the 1.0 reference DLL used by both `1.0` and `1.1` builds; use reflection where necessary.
+- The NStrip reference DLL may contain stub method bodies. Use the disassemblies for actual logic.
+
+## Boss-specific conventions and examples
+
+### Captain Brineybeard
+
+- Phases number the fight's states in order and differ by difficulty.
+- Regular/Expert phases 2 and 3 choose between two attack orders in the `State` constructor.
+- Because the losing order is no longer reachable through the state object, the compound implementation keeps the two orders per difficulty and swaps the readonly `patterns` field.
+- The Pirate enum order is `Shark, Squid, DogFish, Peashot, Boat, Uninitialized`; use explicit label mapping.
+- Gun patterns are independently rolled per Peashot attack and must preserve duplicate rows.
+
+### Cala Maria
+
+- Overall Pattern labels use explicit enum mapping: `Yell` is displayed as `Ghosts`.
+- Fish Type is `Red` (Spreadshot) and `Yellow` (Homer).
+- Summon Order has two cyclic orders; First Summon selects the rotation. This covers all six vanilla shuffles.
+- Red Fish Attack Pattern is a StartPool radio over `spreadshotFish.shootString`.
+- Red-fish speed/count/angle are coupled in each pattern row; do not expose them as independent controls.
+- Spreadshot parry strings are CSV; split before building options or counting indexes.
+- Pufferfish Pattern + Starting Location use `SequenceCompound`.
+- Pufferfish pink spacing uses an exclusive integer range and is re-rolled after every pink pufferfish.
+- Yellow-dot/pillar code is wholesale-replaced. v1.0/v1.1 use `float.Parse`; v1.2/v1.3 use `Parser.FloatParse`.
+
+### The Devil
+
+- Pitchfork Attack Type values are **positions in the selected order**, not attack-type IDs. Duplicate types remain separately selectable.
+- `SpawnProjectiles` pre-increments `pitchforkPatternIndex`.
+- Imp Starting Side is a once-per-fight cycler; imps then alternate.
+- Imp Peek Animation is a per-event seven-outcome cycler.
+
+### King Dice / Mr. Chimes
+
+- Chips' starting attack row is controlled in a wholesale `chipAttack_cr` replacement. v1.0/v1.1 and v1.2/v1.3 differ in animation-speed timing, parsing API, and cycle-delay implementation.
+- Mr. Chimes Regular/Simple use an Angle Pattern + Starting Angle compound because the game randomly chooses an angle row and then an index inside it.
+- Expert uses StartPool radios for Angle, Bounce Count, and Angle Addition. Bounce Count and Angle Addition use pre-increment compensation because the original loop advances those indexes before their first normal use.
+- Bounce Count is meaningful only on Expert; Angle Addition is fixed at `0` on Regular/Simple.
+- Shot Delay is a per-event Float control.
+- Shot type is always spreadshot (`2`) and bot spawning is disabled (`botsOn = false`) on every difficulty, so neither needs RNG controls.
+- `pick_angle_cr` and `open_cr` are wholesale-replaced. v1.0/v1.1 have a dead but stream-consuming `shotDelayRange` roll that must be preserved.
+
+### DLC
+
+- Glumstone, Mortimer, Howling Aces, Moonshine Mob, and Chef Saltbaker code is gated with `#if v1_3`.
+- Do not assume later boss controls are runtime-tested merely because they compile. Verify in game.
+
+## Adding or migrating a boss
+
+1. Research all relevant rolls and data across `Disassembly_1.0` through `Disassembly_1.3`.
+2. Draft the per-spot UI classification and per-difficulty split.
+3. Add constants and spot definitions to `RngSpots.cs`.
+4. Add live option/range helpers.
+5. Add or rewrite the boss selector in `Components/RNG/`.
+6. Route every roll through `RngState.Index` or `RngState.Float`.
+7. Add `OnlyFor`, `PerEvent`, `OncePerFight`, `Restricted`, or compound metadata as appropriate.
+8. Port any legacy Perfect preset values.
+9. Remove migrated legacy BepInEx config entries/enums and override tracking if present. New RNG controls belong in the in-game profile system, not new BepInEx config entries.
+10. Update stage labels and README's migrated-stage list.
+11. Build all configurations.
+12. Test in game on each affected difficulty/version when possible.
+
+## Build and validation
+
+Build in this order, with `1.1` last because its post-build event deploys the user's test build:
+
+```powershell
+dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.0" --nologo -v q -p:EnableSourceControlManagerQueries=false
+dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.2" --nologo -v q -p:EnableSourceControlManagerQueries=false
+dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.3+" --nologo -v q -p:EnableSourceControlManagerQueries=false
+dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.1" --nologo -v q -p:EnableSourceControlManagerQueries=false
+```
+
+`NU1900` package-vulnerability warnings are currently sandbox noise; compile errors are the relevant signal.
+
+There is no comprehensive automated RNG test suite. Compilation validates API/version compatibility, but Harmony target correctness, iterator timing, RNG-stream preservation, and UI behavior require in-game testing.
+
+## Legacy code
+
+- [`Config/Settings.cs`](Cuphead.DebugMod/Config/Settings.cs) and [`Config/SettingsEnums.cs`](Cuphead.DebugMod/Config/SettingsEnums.cs) still contain non-RNG and some legacy functionality.
+- Do not reintroduce per-boss BepInEx RNG entries after migration.
+- [`Components/RNG/RngOverrideComponent.cs`](Cuphead.DebugMod/Components/RNG/RngOverrideComponent.cs) and the old `Utility.cs` were removed; Perfect overrides now live in `RngProfiles.cs`.
