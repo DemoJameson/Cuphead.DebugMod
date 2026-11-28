@@ -217,6 +217,30 @@ For every boss/setting:
 - Shot type is always spreadshot (`2`) and bot spawning is disabled (`botsOn = false`) on every difficulty, so neither needs RNG controls.
 - `pick_angle_cr` and `open_cr` are wholesale-replaced. v1.0/v1.1 have a dead but stream-consuming `shotDelayRange` roll that must be preserved.
 
+### Glumstone The Giant
+
+- Overall Pattern labels are `Cauldron` (`Spit`), `Geese` (`Duck`), and `Bear` (`Camel`). Bear rows are Restricted because `nextPattern_cr` skips Bear while `firstAttack` is true.
+- Puppet position values map to `Bottom` (`0`), `Middle` (`1`), and `Top` (`2`). The phase-2 intro always uses Middle; the configured cycle start first affects the positions before the second throw.
+- Puppet position strings are single fixed cycles. `PatternString.PopInt()` pre-increments; it does not remove or specially skip entries.
+- Ball Starting Side is a once-per-fight cycler. The original `Rand.Bool()` is preserved and passed through `RngState`; the side then alternates every throw.
+- `StartPhase2` and `bounce_ball_cr` are wholesale-replaced. These DLC types exist only in the 1.3 disassembly.
+- Platform removal is rolled at level start from phase-1 `CurrentState.platforms.removeOrder`, not from phase-2 data. `LevelInit` redirects `handle_remove_platforms_cr` to a wholesale replacement; preserve the phase's removal thresholds. The menu uses a once-per-fight cycler with the Once badge.
+- Platform movement uses one flattened `StartPool` over `moveOrder` rows (35 entries on Regular/Expert, 5 on Simple). `LevelInit` also redirects `handle_platforms_cr` to a wholesale replacement. Resolve the flat start once, then split it into row/index; route `delayRange.RandomFloat()` through a per-event Float spot. Preserve the `isMoving` skip logic and the removed-platform behavior exactly.
+
+### Mortimer Freeze
+
+- Phase-1 pattern labels are `Cones` (`Quad`), `Whale` (`Block`), and `Cards` (`SeriesShot`). Only Cones rows are selectable because `nextPattern_cr` advances until it finds Quad for the first attack.
+- Cones Attack Position is a flattened start in `quadShot.attackLocationString`; `PatternString.PopFloat()` pre-increments, so the resolver uses pre-increment compensation. Only the Cones/Quad attack consumes it.
+- Yeti pattern strings are CSV data: `S` = Dash, `J` = Jump, `L` = Snowball, `P` = Ice Pillar. Split on commas before enumerating options.
+- Phase-3 labels are `Mouth`, `Switch`, `Eye`, and `Shards`; every row is selectable. `SnowCultLevelJackFrost.StartSwitch` skips the first Switch attack, not the first Eye attack.
+
+### Howling Aces
+
+- Attack Side controls both Parachute and Cat attacks because both consume the same `sideString` cycle.
+- Terrier Rotation is unavailable on Simple; that difficulty uses EasyYeti and never enters the Terriers state.
+- Phase-3 Laser Pattern uses `laser.laserPositionStrings`, not the phase-1 `turrets.positionString` data. Resolve `AirplaneLevelLeader.laserPositionStringsMainIndex` once in `LevelInit`; `laser_main_cr` then advances the row naturally.
+- Laser labels map `A` = Top-Left, `B` = Left, `C` = Top-Right, `D` = Right, `E` = Bottom. Each radio option has three columns, one per round. Preserve duplicate rows because their cycle positions matter.
+
 ### DLC
 
 - Glumstone, Mortimer, Howling Aces, Moonshine Mob, and Chef Saltbaker code is gated with `#if v1_3`.
@@ -239,13 +263,13 @@ For every boss/setting:
 
 ## Build and validation
 
-Build in this order, with `1.1` last because its post-build event deploys the user's test build:
+Build in this order, with `1.3+` last because it is the user's current test build:
 
 ```powershell
 dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.0" --nologo -v q -p:EnableSourceControlManagerQueries=false
 dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.2" --nologo -v q -p:EnableSourceControlManagerQueries=false
-dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.3+" --nologo -v q -p:EnableSourceControlManagerQueries=false
 dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.1" --nologo -v q -p:EnableSourceControlManagerQueries=false
+dotnet build "Cuphead.DebugMod\Cuphead.DebugMod.csproj" -c "1.3+" --nologo -v q -p:EnableSourceControlManagerQueries=false
 ```
 
 `NU1900` package-vulnerability warnings are currently sandbox noise; compile errors are the relevant signal.

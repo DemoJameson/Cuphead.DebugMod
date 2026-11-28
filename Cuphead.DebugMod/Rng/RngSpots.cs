@@ -579,13 +579,16 @@ internal static class RngSpots {
     public const string DiceMemoryShotDelay = "DicePalace/MrChimes/ShotDelay";
 
 #if v1_3
-    // Glumstone The Giant. All three rolls differ per difficulty. The platform removal
-    // order is one of seven rows picked once per phase; the sock puppet pop positions
-    // are flattened starts into the game's main/sub PatternString cycles.
+    // Glumstone The Giant. The platform removal order and movement-cycle start are
+    // picked once per fight; movement delay re-rolls per movement group. The sock puppet
+    // pop positions are flattened starts into the game's main/sub PatternString cycles.
     public const string OldManMainPattern = "OldMan/Phase1/Overall";
-    public const string OldManPlatformRemoval = "OldMan/Phase2/PlatformRemoval";
+    public const string OldManPlatformRemoval = "OldMan/Phase1/PlatformRemoval";
+    public const string OldManPlatformMovement = "OldMan/Phase1/PlatformMovement";
+    public const string OldManPlatformMovementDelay = "OldMan/Phase1/PlatformMovementDelay";
     public const string OldManPuppetLeft = "OldMan/Phase2/PuppetLeft";
     public const string OldManPuppetRight = "OldMan/Phase2/PuppetRight";
+    public const string OldManPuppetBallSide = "OldMan/Phase2/BallSide";
 
     // Mortimer Freeze. The phase 1 cycle can only begin on a Cones entry (the game skips
     // everything else), the first attack position is a flattened start into the quad
@@ -595,16 +598,16 @@ internal static class RngSpots {
     public const string SnowPhase2Pattern = "SnowCult/Phase2/YetiPattern";
     public const string SnowPhase3Pattern = "SnowCult/Phase3/Overall";
 
-    // The Howling Aces. The attack delay re-rolls per round; the attack type, parachute
-    // side and parachute parry strings are flattened starts; the terrier spin direction
-    // is rolled once per phase 2; the turret starts on one pattern string and then walks
-    // the strings in order.
+    // The Howling Aces. The attack delay re-rolls after the first attack; the attack type,
+    // shared attack-side cycle and parachute parry cycle use fixed starts. The terrier spin
+    // direction is rolled once per phase 2; the phase-3 laser row is picked once at level
+    // start and then walked in order.
     public const string AirAttackDelay = "Airplane/Phase1/AttackDelay";
     public const string AirAttackType = "Airplane/Phase1/AttackType";
     public const string AirParachuteSide = "Airplane/Phase1/ParachuteSide";
     public const string AirParachutePink = "Airplane/Phase1/ParachuteParry";
     public const string AirTerrierRotation = "Airplane/Phase2/TerrierRotation";
-    public const string AirTurretPattern = "Airplane/Phase3/TurretPattern";
+    public const string AirLaserPattern = "Airplane/Phase3/LaserPattern";
 
     // The Moonshine Mob. The spider's first action is rolled once per phase; its
     // position / action / action position are flattened starts; the mine placement is a
@@ -1553,45 +1556,60 @@ internal static class RngSpots {
         new RngSpot(
             OldManMainPattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
             mode => OldManCycleOptions(mode, 0),
-            "Which attack Glumstone's fixed cycle begins with; it then repeats the cycle in order."
+            "Which attack Glumstone's fixed cycle begins with; the fight always opens on Cauldron or Geese, so Bear can never be first."
+        ) { Badge = RngBadgeKind.Restricted },
+        new RngSpot(
+            OldManPlatformRemoval, "Phase 1", "Platform Removal Order", RngShape.Choice, true, false,
+            mode => OldManPlatformRemovalOptions(mode),
+            "One row is picked at level start. Columns list platforms in removal order: Regular removes at 30%/60%, Expert at 20%/40%/70%, and Simple at 50% phase progress."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        new RngSpot(
+            OldManPlatformMovement, "Phase 1", "Platform Movement Pattern", RngShape.StartPool, true, false,
+            mode => OldManPlatformMovementOptions(mode),
+            "The flattened starting position in Glumstone's platform movement cycle. The game walks to the selected row's end, then continues at the beginning of the next row; removed platforms produce no visible movement, and already-moving platforms are skipped."
         ),
         new RngSpot(
-            OldManPlatformRemoval, "Phase 2", "Platform Removal Order", RngShape.StartPool, true, false,
-            mode => OldManStringListOptions(mode, state => state.platforms.removeOrder),
-            "One of the game's platform removal orders, picked once per phase; the listed platforms fall one by one as the fight goes on."
-        ),
+            OldManPlatformMovementDelay, "Phase 1", "Platform Movement Delay", RngShape.Float, true,
+            mode => OldManPlatformMovementDelayRange(mode),
+            "The delay after a movement group starts, re-rolled each time none of its platforms were already moving."
+        ) { PerEvent = true },
+        new RngSpot(
+            OldManPuppetBallSide, "Phase 2", "Ball Starting Side", RngShape.Choice, true, false,
+            mode => Fixed("Left", "Right"),
+            "Which puppet throws the ball first; the ball then alternates between the two puppets after every throw."
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
         new RngSpot(
             OldManPuppetLeft, "Phase 2", "Left Puppet Position", RngShape.StartPool, true, true,
             mode => OldManFlattenedOptions(mode, state => state.hands.leftHandPosString),
-            "Where the left sock puppet's ball bounces first; it then walks the flattened position cycle in order."
+            "The first cycle-driven vertical position the left puppet moves to before throwing; the phase-2 intro itself always starts at Middle."
         ),
         new RngSpot(
             OldManPuppetRight, "Phase 2", "Right Puppet Position", RngShape.StartPool, true, true,
             mode => OldManFlattenedOptions(mode, state => state.hands.rightHandPosString),
-            "Where the right sock puppet's ball bounces first; it then walks the flattened position cycle in order."
+            "The first cycle-driven vertical position the right puppet moves to before throwing; the phase-2 intro itself always starts at Middle."
         )
     };
 
     public static readonly RngSpot[] SnowCult = {
         new RngSpot(
             SnowPhase1Pattern, "Phase 1", "Overall Pattern", RngShape.StartPool, true, true,
-            mode => SnowCycleOptions(mode, 0),
-            "Which attack Mortimer's fixed cycle begins with; the fight always opens on a Cones attack, so the other rows can never be first."
+            mode => SnowCycleOptions(mode, 0, true),
+            "Which Cones entry begins Mortimer's fixed phase-1 cycle; the fight always opens on Cones, so Whale and Cards cannot be first."
         ) { Badge = RngBadgeKind.Restricted },
         new RngSpot(
-            SnowPhase1Position, "Phase 1", "Attack Position", RngShape.StartPool, true, true,
+            SnowPhase1Position, "Phase 1", "Cones Attack Position", RngShape.StartPool, true, true,
             mode => SnowFlattenedOptions(mode, state => state.quadShot.attackLocationString),
-            "Where the first cone shot aims (the flattened position in the game's location cycle); later shots follow the cycle in order."
+            "Where the first Cones shot aims; later Cones shots continue through the location cycle in order. This does not affect Whale or Cards."
         ),
         new RngSpot(
             SnowPhase2Pattern, "Phase 2", "Yeti Pattern", RngShape.StartPool, true, false,
             mode => SnowYetiOptions(mode),
-            "Which attack the yeti starts its fixed cycle with."
+            "Which attack the yeti starts its fixed cycle with; later attacks follow the cycle in order."
         ),
         new RngSpot(
             SnowPhase3Pattern, "Phase 3", "Overall Pattern", RngShape.StartPool, true, true,
-            mode => SnowCycleOptions(mode, 2),
-            "Which attack Jack Frost's fixed cycle begins with."
+            mode => SnowCycleOptions(mode, 2, false),
+            "Which attack Jack Frost's fixed cycle begins with; the first Switch attack in the cycle is skipped."
         )
     };
 
@@ -1599,7 +1617,7 @@ internal static class RngSpots {
         new RngSpot(
             AirAttackDelay, "Phase 1", "Attack Delay", RngShape.Float, true,
             mode => AirDelayRange(mode),
-            "The gap between the bulldog plane's attacks, re-rolled per attack."
+            "The random gap between subsequent bulldog attacks; the first attack uses its fixed intro delay."
         ) { PerEvent = true },
         new RngSpot(
             AirAttackType, "Phase 1", "Attack Type", RngShape.StartPool, true, true,
@@ -1607,24 +1625,24 @@ internal static class RngSpots {
             "The flattened attack type the plane's fixed cycle begins with; it then walks the cycle in order."
         ),
         new RngSpot(
-            AirParachuteSide, "Phase 1", "Parachute Side", RngShape.StartPool, true, true,
+            AirParachuteSide, "Phase 1", "Attack Side", RngShape.StartPool, true, true,
             mode => AirSideOptions(mode),
-            "Which side the first parachute trooper drops on; the troopers then walk the side cycle in order."
+            "Which side the next Parachute or Cat attack uses; both attack types advance the same side cycle."
         ),
         new RngSpot(
             AirParachutePink, "Phase 1", "Parachute Parry Pattern", RngShape.StartPool, true, true,
             mode => AirPinkOptions(mode),
-            "Where in the fixed regular/parryable sequence the parachute troopers' shots begin."
+            "Which regular/parryable outcome begins the boomerang cycle; the cycle continues across all three shots and later Parachute attacks."
         ),
         new RngSpot(
             AirTerrierRotation, "Phase 2", "Terrier Rotation", RngShape.Choice, true, false,
             mode => Fixed("Clockwise", "Counterclockwise"),
             "The direction the terrier plane rotates, decided once when phase 2 starts."
-        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
+        ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true, Available = mode => mode != Level.Mode.Easy },
         new RngSpot(
-            AirTurretPattern, "Phase 3", "Turret Pattern", RngShape.StartPool, true, false,
-            mode => AirStringListOptions(mode, state => state.turrets.positionString),
-            "The laser position row the turret starts on; later laser rounds walk the rows in order."
+            AirLaserPattern, "Phase 3", "Laser Pattern", RngShape.StartPool, true, false,
+            mode => AirLaserOptions(mode),
+            "Which three-round laser pattern the dogcopter starts with; after each attack, it advances to the next row in the cycle."
         )
     };
 
@@ -4431,10 +4449,17 @@ internal static class RngSpots {
         return State<LevelProperties.OldMan.State>(mode, typeof(LevelProperties.OldMan), index);
     }
 
-    private static readonly string[] OldManNames = { "Camel", "Spit", "Duck" };
-
     private static string PrettyOldMan(LevelProperties.OldMan.Pattern pattern) {
-        return Pretty(OldManNames, (int)pattern);
+        switch (pattern) {
+            case LevelProperties.OldMan.Pattern.Spit:
+                return "Cauldron";
+            case LevelProperties.OldMan.Pattern.Duck:
+                return "Geese";
+            case LevelProperties.OldMan.Pattern.Camel:
+                return "Bear";
+            default:
+                return pattern.ToString();
+        }
     }
 
     private static RngOption[] OldManCycleOptions(Level.Mode mode, int stateIndex) {
@@ -4443,26 +4468,100 @@ internal static class RngSpots {
             if (state == null || state.patterns == null || state.patterns.Length < 2) {
                 return new RngOption[0];
             }
-            string[] labels = new string[state.patterns.Length];
-            for (int i = 0; i < labels.Length; i++) {
-                labels[i] = PrettyOldMan(state.patterns[i]);
+            RngOption[] options = new RngOption[state.patterns.Length];
+            for (int i = 0; i < options.Length; i++) {
+                bool selectable = state.patterns[i] != LevelProperties.OldMan.Pattern.Camel;
+                options[i] = new RngOption(PrettyOldMan(state.patterns[i]), i, selectable);
             }
-            return NamedOptions(labels);
+            return options;
         } catch (Exception) {
         }
         return new RngOption[0];
     }
 
-    private static RngOption[] OldManStringListOptions(Level.Mode mode, Func<LevelProperties.OldMan.State, string[]> pick) {
+    private static RngOption[] OldManPlatformRemovalOptions(Level.Mode mode) {
         try {
-            LevelProperties.OldMan.State state = OldManState(mode, 1);
-            if (state == null) {
+            LevelProperties.OldMan.State state = OldManState(mode, 0);
+            if (state == null || state.platforms.removeOrder == null) {
                 return new RngOption[0];
             }
-            return NamedOptions(pick(state));
+            string[] rows = state.platforms.removeOrder;
+            RngOption[] options = new RngOption[rows.Length];
+            for (int i = 0; i < rows.Length; i++) {
+                string[] indexes = rows[i].Split(new[] { ',' });
+                string[] labels = new string[indexes.Length];
+                for (int j = 0; j < indexes.Length; j++) {
+                    labels[j] = PrettyPlatformIndex(indexes[j].Trim());
+                }
+                options[i] = new RngOption(labels, i);
+            }
+            return options;
         } catch (Exception) {
         }
         return new RngOption[0];
+    }
+
+    private static RngOption[] OldManPlatformMovementOptions(Level.Mode mode) {
+        try {
+            LevelProperties.OldMan.State state = OldManState(mode, 0);
+            if (state == null || state.platforms.moveOrder == null) {
+                return new RngOption[0];
+            }
+            string[] entries = FlattenedEntries(state.platforms.moveOrder);
+            RngOption[] options = new RngOption[entries.Length];
+            for (int i = 0; i < options.Length; i++) {
+                options[i] = new RngOption(PrettyPlatformMovementEntry(entries[i]), i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static string PrettyPlatformMovementEntry(string entry) {
+        string[] indexes = entry.Split(new[] { '-' });
+        string[] labels = new string[indexes.Length];
+        for (int i = 0; i < indexes.Length; i++) {
+            labels[i] = PrettyPlatformIndex(indexes[i].Trim());
+        }
+        return string.Join(" + ", labels);
+    }
+
+    private static RngFloatRange OldManPlatformMovementDelayRange(Level.Mode mode) {
+        try {
+            LevelProperties.OldMan.State state = OldManState(mode, 0);
+            if (state != null) {
+                MinMax range = state.platforms.delayRange;
+                return new RngFloatRange(range.min, range.max, 0.05f, (range.min + range.max) / 2f);
+            }
+        } catch (Exception) {
+        }
+        switch (mode) {
+            case Level.Mode.Easy:
+                return new RngFloatRange(1.7f, 2.3f, 0.05f, 2f);
+            case Level.Mode.Hard:
+                return new RngFloatRange(1.6f, 2.2f, 0.05f, 1.9f);
+            default:
+                return new RngFloatRange(1.8f, 2.4f, 0.05f, 2.1f);
+        }
+    }
+
+    private static string PrettyPlatformIndex(string index) {
+        // Platform indexes run right-to-left in the game's platform array.
+        switch (index) {
+            case "0":
+                return "Right";
+            case "1":
+                return "Mid-Right";
+            case "2":
+                return "Middle";
+            case "3":
+                return "Mid-Left";
+            case "4":
+                return "Left";
+            default:
+                return index;
+        }
     }
 
     private static RngOption[] OldManFlattenedOptions(Level.Mode mode, Func<LevelProperties.OldMan.State, string[]> pick) {
@@ -4471,7 +4570,25 @@ internal static class RngSpots {
             if (state == null) {
                 return new RngOption[0];
             }
-            return NamedOptions(FlattenedEntries(pick(state)));
+            string[] entries = FlattenedEntries(pick(state));
+            string[] labels = new string[entries.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                switch (entries[i]) {
+                    case "0":
+                        labels[i] = "Bottom";
+                        break;
+                    case "1":
+                        labels[i] = "Middle";
+                        break;
+                    case "2":
+                        labels[i] = "Top";
+                        break;
+                    default:
+                        labels[i] = entries[i];
+                        break;
+                }
+            }
+            return NamedOptions(labels);
         } catch (Exception) {
         }
         return new RngOption[0];
@@ -4495,13 +4612,28 @@ internal static class RngSpots {
         return State<LevelProperties.SnowCult.State>(mode, typeof(LevelProperties.SnowCult), index);
     }
 
-    private static readonly string[] SnowNames = { "Cones", "Whale", "Cards" };
-
     private static string PrettySnow(LevelProperties.SnowCult.Pattern pattern) {
-        return Pretty(SnowNames, (int)pattern);
+        switch (pattern) {
+            case LevelProperties.SnowCult.Pattern.Quad:
+                return "Cones";
+            case LevelProperties.SnowCult.Pattern.Block:
+                return "Whale";
+            case LevelProperties.SnowCult.Pattern.SeriesShot:
+                return "Cards";
+            case LevelProperties.SnowCult.Pattern.Mouth:
+                return "Mouth";
+            case LevelProperties.SnowCult.Pattern.Switch:
+                return "Switch";
+            case LevelProperties.SnowCult.Pattern.Eye:
+                return "Eye";
+            case LevelProperties.SnowCult.Pattern.Shard:
+                return "Shards";
+            default:
+                return pattern.ToString();
+        }
     }
 
-    private static RngOption[] SnowCycleOptions(Level.Mode mode, int stateIndex) {
+    private static RngOption[] SnowCycleOptions(Level.Mode mode, int stateIndex, bool conesOnly) {
         try {
             LevelProperties.SnowCult.State state = SnowState(mode, stateIndex);
             if (state == null || state.patterns == null || state.patterns.Length < 2) {
@@ -4509,7 +4641,7 @@ internal static class RngSpots {
             }
             RngOption[] options = new RngOption[state.patterns.Length];
             for (int i = 0; i < options.Length; i++) {
-                bool selectable = state.patterns[i] == LevelProperties.SnowCult.Pattern.Quad;
+                bool selectable = !conesOnly || state.patterns[i] == LevelProperties.SnowCult.Pattern.Quad;
                 options[i] = new RngOption(PrettySnow(state.patterns[i]), i, selectable);
             }
             return options;
@@ -4540,23 +4672,24 @@ internal static class RngSpots {
             if (string.IsNullOrEmpty(value)) {
                 return new RngOption[0];
             }
-            string[] labels = new string[value.Length];
+            string[] entries = value.Split(new[] { ',' });
+            string[] labels = new string[entries.Length];
             for (int i = 0; i < labels.Length; i++) {
-                switch (value[i]) {
-                    case 'S':
-                        labels[i] = "Slam";
+                switch (entries[i].Trim()) {
+                    case "S":
+                        labels[i] = "Dash";
                         break;
-                    case 'J':
+                    case "J":
                         labels[i] = "Jump";
                         break;
-                    case 'L':
-                        labels[i] = "Roll";
+                    case "L":
+                        labels[i] = "Snowball";
                         break;
-                    case 'P':
-                        labels[i] = "Fridge";
+                    case "P":
+                        labels[i] = "Ice Pillar";
                         break;
                     default:
-                        labels[i] = value[i].ToString();
+                        labels[i] = entries[i].Trim();
                         break;
                 }
             }
@@ -4635,16 +4768,48 @@ internal static class RngSpots {
         return new RngOption[0];
     }
 
-    private static RngOption[] AirStringListOptions(Level.Mode mode, Func<LevelProperties.Airplane.State, string[]> pick) {
+    private static RngOption[] AirLaserOptions(Level.Mode mode) {
         try {
             LevelProperties.Airplane.State state = AirState(mode);
-            if (state == null) {
+            if (state == null || state.laser.laserPositionStrings == null) {
                 return new RngOption[0];
             }
-            return NamedOptions(pick(state));
+            string[] rows = state.laser.laserPositionStrings;
+            RngOption[] options = new RngOption[rows.Length];
+            for (int i = 0; i < rows.Length; i++) {
+                string[] rounds = rows[i].Split(new[] { ',' });
+                string[] columns = new string[rounds.Length];
+                for (int j = 0; j < rounds.Length; j++) {
+                    string[] lasers = rounds[j].Split(new[] { ':' });
+                    string[] labels = new string[lasers.Length];
+                    for (int k = 0; k < lasers.Length; k++) {
+                        labels[k] = PrettyAirLaserPosition(lasers[k].Trim());
+                    }
+                    columns[j] = string.Join(" + ", labels);
+                }
+                options[i] = new RngOption(columns, i);
+            }
+            return options;
         } catch (Exception) {
         }
         return new RngOption[0];
+    }
+
+    private static string PrettyAirLaserPosition(string position) {
+        switch (position) {
+            case "A":
+                return "Top-Left";
+            case "B":
+                return "Left";
+            case "C":
+                return "Top-Right";
+            case "D":
+                return "Right";
+            case "E":
+                return "Bottom";
+            default:
+                return position;
+        }
     }
 
     // The Moonshine Mob ------------------------------------------------------

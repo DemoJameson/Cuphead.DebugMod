@@ -1,7 +1,6 @@
 #if v1_3
 using System;
 using System.Collections;
-using System.Reflection;
 using BepInEx.CupheadDebugMod.Rng;
 using HarmonyLib;
 using MonoMod.Cil;
@@ -58,8 +57,8 @@ internal class AirplanePatternSelector : PluginComponent {
         }
     }
 
-    // The parachute troopers start their side and parryable-shot cycles at one flattened
-    // entry each.
+    // Parachute and Cat attacks share the side cycle; parachute boomerangs have their own
+    // regular/parryable cycle.
     [HarmonyPatch(typeof(AirplaneLevelBulldogPlane), nameof(AirplaneLevelBulldogPlane.LevelInit))]
     [HarmonyPostfix]
     private static void ParachuteSideManipulator(AirplaneLevelBulldogPlane __instance) {
@@ -78,29 +77,17 @@ internal class AirplanePatternSelector : PluginComponent {
         }
     }
 
-    // The turret starts on one laser position row and then walks the rows in order.
-    [HarmonyPatch(typeof(AirplaneLevelLeader), "laser_main_cr")]
+    // The dogcopter rolls its laser row once at level start, then advances to the next
+    // row after each phase-3 laser attack.
+    [HarmonyPatch(typeof(AirplaneLevelLeader), nameof(AirplaneLevelLeader.LevelInit))]
     [HarmonyPostfix]
-    public static void AirplaneTurretPatternManipulator(AirplaneLevelLeader __instance) {
-        string[] rows = TurretRows();
-        if (rows.Length == 0) {
+    public static void AirplaneLaserPatternManipulator(AirplaneLevelLeader __instance, LevelProperties.Airplane properties) {
+        string[] rows = properties.CurrentState.laser.laserPositionStrings;
+        if (rows == null || rows.Length == 0) {
             return;
         }
         __instance.laserPositionStringsMainIndex = RngState.Index(
-            RngSpots.AirTurretPattern, Mode, __instance.laserPositionStringsMainIndex, rows.Length, false);
-    }
-
-    private static string[] TurretRows() {
-        object properties = typeof(LevelProperties.Airplane)
-            .GetMethod("GetMode", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, new object[] { Mode });
-        if (properties == null) {
-            return new string[0];
-        }
-        object[] states = (object[])RngSpots.FindField(typeof(LevelProperties.Airplane), "states").GetValue(properties);
-        if (states == null || states.Length < 3) {
-            return new string[0];
-        }
-        return ((LevelProperties.Airplane.State)states[2]).turrets.positionString;
+            RngSpots.AirLaserPattern, Mode, __instance.laserPositionStringsMainIndex, rows.Length, false);
     }
 }
 #endif

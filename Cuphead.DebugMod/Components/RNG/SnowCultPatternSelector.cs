@@ -69,8 +69,8 @@ internal class SnowCultPatternSelector : PluginComponent {
     }
 
     // The yeti walks one fixed S/J/L/P cycle from a rolled start. The game's own intro
-    // and pattern coroutines are replaced wholesale (identical across versions) so the
-    // single roll can be resolved without IL surgery.
+    // and pattern coroutines are replaced wholesale so the single roll can be resolved
+    // without iterator IL surgery.
     [HarmonyPatch(typeof(SnowCultLevelYeti), nameof(SnowCultLevelYeti.StartYeti))]
     [HarmonyPrefix]
     public static bool SnowCultPhaseTwoPatternManipulator(SnowCultLevelYeti __instance) {
@@ -147,7 +147,8 @@ internal class SnowCultPatternSelector : PluginComponent {
         yield break;
     }
 
-    // Jack Frost walks one fixed attack cycle from a rolled start.
+    // Jack Frost walks one fixed attack cycle from a rolled start. Its first Switch
+    // attack is consumed by StartSwitch's intro skip, so every cycle row remains selectable.
     [HarmonyPatch(typeof(SnowCultLevel), nameof(SnowCultLevel.OnStateChanged))]
     [HarmonyPostfix]
     public static void SnowCultPhaseThreePatternManipulator(SnowCultLevel __instance) {
