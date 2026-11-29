@@ -1909,7 +1909,7 @@ internal static class RngSpots {
     public static readonly RngSpot[] Saltbaker = {
         new RngSpot(
             SaltTablePattern, "Phase 1", "Table Pattern", RngShape.Choice, true, false,
-            mode => Fixed("With Cubes", "Without Cubes"),
+            mode => Fixed("Sugarcubes", "Limes"),
             "Whether the phase 1 table carries sugarcube platforms, decided once when the fight starts."
         ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
         new RngSpot(
@@ -5591,7 +5591,7 @@ internal static class RngSpots {
         return State<LevelProperties.Saltbaker.State>(mode, typeof(LevelProperties.Saltbaker), index);
     }
 
-    private static readonly string[] SaltNames = { "Dough", "Limes", "Strawberries", "Sugarcubes" };
+    private static readonly string[] SaltNames = { "Strawberries", "Sugarcubes", "Dough", "Limes" };
 
     private static string PrettySalt(LevelProperties.Saltbaker.Pattern pattern) {
         return Pretty(SaltNames, (int)pattern);
@@ -5624,9 +5624,10 @@ internal static class RngSpots {
             if (string.IsNullOrEmpty(value)) {
                 return new RngOption[0];
             }
-            string[] labels = new string[value.Length];
+            string[] entries = value.Split(new[] { ',' });
+            string[] labels = new string[entries.Length];
             for (int i = 0; i < labels.Length; i++) {
-                labels[i] = value[i] == 'P' ? "Parry" : "Regular";
+                labels[i] = entries[i].Trim() == "P" ? "Parry" : "Regular";
             }
             return NamedOptions(labels);
         } catch (Exception) {
