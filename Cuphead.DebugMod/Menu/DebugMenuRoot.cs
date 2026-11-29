@@ -153,6 +153,7 @@ public class DebugMenuRoot : PluginComponent {
         }
         UiTextEdit.Tick();
         UiPasteBox.Tick();
+        UiCaret.Tick();
         UiSliderField.Tick();
         TickSidebarScroll();
         UpdateCanvasScale();

@@ -82,8 +82,14 @@ DLC stages and types do not exist before 1.3. Wrap DLC catalog entries, selector
   - Shared cycler/float rows, Random/Repeat/Remove controls, plan steps, pips, and paste editor
 - [`Menu/Ui.cs`](Cuphead.DebugMod/Menu/Ui.cs)
   - Low-level uGUI construction and placement helpers
+- [`Menu/UiTextBuffer.cs`](Cuphead.DebugMod/Menu/UiTextBuffer.cs)
+  - Shared caret-aware insertion, deletion, and single-/multiline navigation
+- [`Menu/UiCaret.cs`](Cuphead.DebugMod/Menu/UiCaret.cs)
+  - Dedicated blinking caret and font-metric positioning for numeric and multiline inputs
+- [`Menu/UiTextEdit.cs`](Cuphead.DebugMod/Menu/UiTextEdit.cs) and [`Menu/UiPasteBox.cs`](Cuphead.DebugMod/Menu/UiPasteBox.cs)
+  - Numeric and multiline keyboard/mouse editing, validation, commit/cancel, and caret-aware scrolling
 - [`Menu/MenuTheme.cs`](Cuphead.DebugMod/Menu/MenuTheme.cs)
-  - Fonts, colors, dimensions, badges, outlines, and other style values
+  - Fonts, colors, dimensions, badges, outlines, caret styling, and other style values
 - [`Menu/UiIcons.cs`](Cuphead.DebugMod/Menu/UiIcons.cs)
   - Shared badge/icon sprites
 

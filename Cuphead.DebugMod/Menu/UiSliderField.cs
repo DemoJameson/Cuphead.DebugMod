@@ -30,6 +30,7 @@ internal sealed class UiSliderField {
     private Image ghostImage;
     private Image boxBg;
     private Text boxText;
+    private UiCaret caret;
     private Button lockButton;
     private Image lockIcon;
 
@@ -178,6 +179,7 @@ internal sealed class UiSliderField {
         RectTransform boxTextRect = slider.boxText.rectTransform;
         boxTextRect.offsetMin = new Vector2(4f, 0f);
         boxTextRect.offsetMax = new Vector2(-6f, 0f);
+        slider.caret = UiCaret.Create(boxTextGo.transform, "Caret");
 
         // up/down arrows
         slider.BuildArrow(false, height);
@@ -270,12 +272,66 @@ internal sealed class UiSliderField {
         return rect.Contains(local);
     }
 
+    public void SetEditCaret(string text, int index, bool visible) {
+        if (boxText != null) {
+            boxText.text = text;
+        }
+        if (caret != null) {
+            caret.SetEditing(visible);
+            if (visible) {
+                caret.PositionSingleLine(boxText, text, index);
+            }
+        }
+    }
+
+    public int CaretIndexAtScreenPoint(string text, Vector2 screenPoint) {
+        if (boxText == null) {
+            return text.Length;
+        }
+        Vector2 local;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(boxText.rectTransform, screenPoint, null, out local)) {
+            return text.Length;
+        }
+        float width = boxText.rectTransform.rect.width;
+        float fullWidth = UiCaret.MeasureText(boxText, text);
+        float start;
+        if (boxText.alignment == TextAnchor.MiddleRight || boxText.alignment == TextAnchor.UpperRight ||
+            boxText.alignment == TextAnchor.LowerRight) {
+            start = width - fullWidth;
+        } else if (boxText.alignment == TextAnchor.MiddleCenter || boxText.alignment == TextAnchor.UpperCenter ||
+                   boxText.alignment == TextAnchor.LowerCenter) {
+            start = (width - fullWidth) * 0.5f;
+        } else {
+            start = 0f;
+        }
+        float target = local.x + width * 0.5f - start;
+        int best = 0;
+        float bestDistance = Mathf.Abs(UiCaret.MeasureText(boxText, string.Empty) - target);
+        for (int i = 1; i <= text.Length; i++) {
+            float distance = Mathf.Abs(UiCaret.MeasureText(boxText, text.Substring(0, i)) - target);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    public void ResetCaretBlink() {
+        if (caret != null) {
+            caret.ResetBlink();
+        }
+    }
+
     public void BeginBoxEdit() {
         boxBg.color = new Color(0.34f, 0.30f, 0.16f);
     }
 
     public void EndBoxEdit(bool commit, string buffer = null) {
         boxBg.color = MenuTheme.ButtonBg;
+        if (caret != null) {
+            caret.SetEditing(false);
+        }
         if (commit && buffer != null) {
             float parsed;
             if (float.TryParse(buffer.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)) {
@@ -480,7 +536,7 @@ internal sealed class UiSliderField {
             if (Owner.grayed) {
                 return;
             }
-            UiTextEdit.Begin(Owner, Owner.Format(Owner.value));
+            UiTextEdit.Begin(Owner, Owner.Format(Owner.value), eventData.position);
         }
     }
 }

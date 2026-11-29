@@ -28,6 +28,9 @@ internal static class MenuTheme {
     public static readonly Color ButtonBg = new Color(0.24f, 0.24f, 0.30f);
     public static readonly Color GlobalsButtonBg = new Color(0.16f, 0.28f, 0.36f);
     public static readonly Color GlobalsButtonSelectedBg = new Color(0.20f, 0.45f, 0.58f);
+    public static readonly Color CaretColor = new Color(0.95f, 0.95f, 1.00f);
+    public static readonly float CaretWidth = 2f;
+    public static readonly float CaretBlinkInterval = 0.5f;
     public static readonly Color Outline = new Color(0.45f, 0.45f, 0.52f);   // thin input-box outlines
 
     // Type badges on spot cards: "start" = the random start of a fixed cycle, "per attack"

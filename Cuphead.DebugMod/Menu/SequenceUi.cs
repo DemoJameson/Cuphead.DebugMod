@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using BepInEx.CupheadDebugMod.Components;
 using BepInEx.CupheadDebugMod.Rng;
@@ -644,11 +645,19 @@ internal static class SequenceUi {
         textRect.offsetMax = new Vector2(0f, 0f);
         Text boxText = Ui.Label(boxTextGo, UiPasteBox.DisplayText(boxKey), MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.UpperLeft);
         boxText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        UiCaret caret = UiCaret.Create(boxTextGo.transform, "Caret");
         scroll.content = textRect;
         scroll.viewport = viewport;
-        UiPasteBox.Register(boxKey, textRect, scroll);
+        UiPasteBox.Register(boxKey, boxText, boxBg, frameBg, scroll, caret);
         UiPasteBox.ResizeBuffer(boxKey, textRect, viewport.rect.height);
-        Ui.MakeButton(box, () => UiPasteBox.Begin(boxKey, boxText, boxBg, frameBg, scroll), new Color(0f, 0f, 0f, 0f));
+        Ui.MakeButton(box, null, new Color(0f, 0f, 0f, 0f));
+        PasteBoxClick click = box.AddComponent<PasteBoxClick>();
+        click.Key = boxKey;
+        click.Text = boxText;
+        click.Background = boxBg;
+        click.Frame = frameBg;
+        click.Scroll = scroll;
+        click.Caret = caret;
 
         GameObject fill = Ui.TextButton(row.transform, "Fill", "Fill", 84f, 36f, () => {
             string buffer = UiPasteBox.Buffer(boxKey);
@@ -699,5 +708,18 @@ internal static class SequenceUi {
         perfectRect.sizeDelta = new Vector2(perfectLabel != null ? perfectLabel.preferredWidth + 16f : 220f, 36f);
 
         return y + 112f + 2f;
+    }
+
+    private sealed class PasteBoxClick : MonoBehaviour, IPointerDownHandler {
+        public string Key;
+        public Text Text;
+        public Image Background;
+        public Image Frame;
+        public ScrollRect Scroll;
+        public UiCaret Caret;
+
+        public void OnPointerDown(PointerEventData eventData) {
+            UiPasteBox.Begin(Key, Text, Background, Frame, Scroll, Caret, eventData.position);
+        }
     }
 }
