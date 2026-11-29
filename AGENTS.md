@@ -82,6 +82,8 @@ DLC stages and types do not exist before 1.3. Wrap DLC catalog entries, selector
   - Shared cycler/float rows, Random/Repeat/Remove controls, plan steps, pips, and paste editor
 - [`Menu/Ui.cs`](Cuphead.DebugMod/Menu/Ui.cs)
   - Low-level uGUI construction and placement helpers
+- [`Menu/UiSliderField.cs`](Cuphead.DebugMod/Menu/UiSliderField.cs)
+  - Slider and trackless compact numeric ticker controls
 - [`Menu/UiTextBuffer.cs`](Cuphead.DebugMod/Menu/UiTextBuffer.cs)
   - Shared caret-aware insertion, deletion, and single-/multiline navigation
 - [`Menu/UiCaret.cs`](Cuphead.DebugMod/Menu/UiCaret.cs)
@@ -243,6 +245,9 @@ For every boss/setting:
 
 ### King Dice / Mr. Chimes
 
+- The sidebar splits DicePalace into ten UI pages: King Dice, then Tipsy Troop, Chips Bettigan, Mr. Wheezy, Pip and Dot, Hopus Pocus, Phear Lap, Pirouletta, Mangosteen, and Mr. Chimes. Persisted spot/form keys still use the parent `DicePalace` stage; use `RngSpots.PageOf` for UI filtering and `StageOfPage` for form lookup. Empty miniboss pages remain available for difficulty selection and direct scene loading.
+- DicePalace pages expose session-held starting HP and Super Meter tickers. `DicePalaceLoadOptions` writes the older `DicePalaceMainLevelGameInfo.PlayerStats` fields on v1.0–v1.2 and `PlayersStatsBossesHub` on v1.3 before `SceneLoader.LoadLevel`; Quick Restart reapplies the last direct-load values after `CleanUpRetry`.
+- The main King Dice page also has a fifteen-position Spot cycler. It sets `PLAYER_SPACES_MOVED` before `LevelInit` so the marker starts on the selected board space; it does not trigger that space's landing effect. Fin starts on Fin and enters the final battle after the next normal roll overshoots the board.
 - Chips' starting attack row is controlled in a wholesale `chipAttack_cr` replacement. v1.0/v1.1 and v1.2/v1.3 differ in animation-speed timing, parsing API, and cycle-delay implementation.
 - Mr. Chimes Regular/Simple use an Angle Pattern + Starting Angle compound because the game randomly chooses an angle row and then an index inside it.
 - Expert uses StartPool radios for Angle, Bounce Count, and Angle Addition. Bounce Count and Angle Addition use pre-increment compensation because the original loop advances those indexes before their first normal use.

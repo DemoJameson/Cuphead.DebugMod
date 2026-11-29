@@ -13,7 +13,9 @@ namespace BepInEx.CupheadDebugMod.Components.RNG;
 [HarmonyPatch]
 public class DicePalacePatternSelector : PluginComponent {
 
-    private static Level.Mode Mode => Level.ScoringData.difficulty;
+    private static Level.Mode Mode => Level.ScoringData != null
+        ? Level.ScoringData.difficulty
+        : Level.Current != null ? Level.Current.mode : Level.CurrentMode;
     private static DicePalaceFlyingMemoryLevelStuffedToy currentToy;
 
     // The three heart positions are rolled independently whenever the board resets.

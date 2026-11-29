@@ -172,10 +172,14 @@ public class Misc : PluginComponent {
     private static void PerformQuickRetry() {
         PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerOne, canSwitch: false);
         PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerTwo, canSwitch: false);
-        SceneLoader.ReloadLevel();
-        if (Level.IsDicePalaceMain || Level.IsDicePalace) {
+        if (DicePalaceLoadOptions.IsActiveScene) {
+            Levels currentLevel = Level.Current != null ? Level.Current.CurrentLevel : SceneLoader.CurrentLevel;
+            DicePalaceLoadOptions.LoadWithRetryTiming(currentLevel);
             DicePalaceMainLevelGameInfo.CleanUpRetry();
+            DicePalaceLoadOptions.ReapplyLoadedStats();
+            return;
         }
+        SceneLoader.ReloadLevel();
     }
 
     private static bool TryInterruptSceneLoad() {
@@ -218,10 +222,18 @@ public class Misc : PluginComponent {
             yield return null;
         }
         quickRestartPending = false;
+        if (DicePalaceLoadOptions.IsActiveScene) {
+            PerformQuickRetry();
+            yield break;
+        }
         LoadLastLevel();
     }
 
     private static void LoadLastLevel() {
+        if (DicePalaceLoadOptions.IsActiveScene) {
+            PerformQuickRetry();
+            return;
+        }
         SceneLoader.EndTransitionDelay = 0.6f;
         SceneLoader.LoadLevel(SceneLoader.CurrentLevel, SceneLoader.Transition.Iris,
             SceneLoader.Icon.Hourglass);

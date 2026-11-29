@@ -345,15 +345,17 @@ public class DebugInfo : PluginComponent {
     }
 
     private void Update() {
+        Level level = CurrentLevel;
+        LevelScoringData scoringData = Level.ScoringData;
         if (!previousFrameWon) {
             if (CurrentSceneName.StartsWith("scene_level_dice_palace")) {
                 if (!isMinibossStartingKingDice) {
                     levelRealTime += Time.deltaTime;
                 }
             }
-            else if (CurrentLevel != null) {
+            else if (level != null) {
                 levelRealTime += Time.deltaTime;
-                levelInGameTime = CurrentLevel.LevelTime;
+                levelInGameTime = level.LevelTime;
             }
 
         }
@@ -365,10 +367,14 @@ public class DebugInfo : PluginComponent {
         if (!Level.Won) {
             if (CurrentSceneName.StartsWith("scene_level_dice_palace")) {
                 if (!isMinibossStartingKingDice) {
-                    levelInGameTime = CurrentLevel.LevelTime;
-                } else if (hasExtraIGTTickBeenHandledKingDice == false) {
-                    levelInGameTime = CurrentLevel.LevelTime;
-                    levelInGameTimeKingDice = Level.ScoringData.time;
+                    if (level != null) {
+                        levelInGameTime = level.LevelTime;
+                    }
+                } else if (hasExtraIGTTickBeenHandledKingDice == false && scoringData != null) {
+                    if (level != null) {
+                        levelInGameTime = level.LevelTime;
+                    }
+                    levelInGameTimeKingDice = scoringData.time;
                     hasExtraIGTTickBeenHandledKingDice = true;
                 }
             }
@@ -380,10 +386,12 @@ public class DebugInfo : PluginComponent {
             }
             if (!isMinibossStartingKingDice) {
                 if (!Level.Won) {
-                    levelInGameTimeKingDice = Level.ScoringData.time + CurrentLevel.LevelTime;
+                    if (scoringData != null && level != null) {
+                        levelInGameTimeKingDice = scoringData.time + level.LevelTime;
+                    }
                 }
-                else {
-                    levelInGameTimeKingDice = Level.ScoringData.time;
+                else if (scoringData != null) {
+                    levelInGameTimeKingDice = scoringData.time;
                 }
             }
         }
@@ -410,8 +418,8 @@ public class DebugInfo : PluginComponent {
 
         previousFrameWon = Level.Won;
 
-        if (CurrentLevel?.LevelTime == 0f) {
-            if (Level.ScoringData.time == 0f) {
+        if (level?.LevelTime == 0f) {
+            if (scoringData != null && scoringData.time == 0f) {
                 levelRealTimeKingDice = 0f;
                 levelInGameTimeKingDice = 0f;
                 spriteSwapLevelFrameCounter = 0;

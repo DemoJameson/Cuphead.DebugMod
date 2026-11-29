@@ -564,6 +564,17 @@ internal static class RngSpots {
     // between a twirl round and a marble round per state step and re-rolls the twirl
     // amount every twirl. Mr. Chimes picks the card layout once per fight and rolls the
     // stuffed toy's angle, bounce count and angle addition starts once per fight.
+    public const string DiceMainPage = "DicePalaceMain";
+    public const string DiceBoozePage = "DicePalaceBooze";
+    public const string DiceChipsPage = "DicePalaceChips";
+    public const string DiceCigarPage = "DicePalaceCigar";
+    public const string DiceDominoPage = "DicePalaceDomino";
+    public const string DiceRabbitPage = "DicePalaceRabbit";
+    public const string DiceHorsePage = "DicePalaceFlyingHorse";
+    public const string DiceRoulettePage = "DicePalaceRoulette";
+    public const string DiceEightBallPage = "DicePalaceEightBall";
+    public const string DiceMemoryPage = "DicePalaceFlyingMemory";
+
     public const string DiceHeart1 = "DicePalace/Board/Heart1";
     public const string DiceHeart2 = "DicePalace/Board/Heart2";
     public const string DiceHeart3 = "DicePalace/Board/Heart3";
@@ -2002,6 +2013,33 @@ internal static class RngSpots {
         return first < 0 ? spotId : spotId.Substring(0, first);
     }
 
+    /// <summary>The sidebar page a spot belongs to. DicePalace keeps one persisted stage
+    /// key but presents its board and minigames as separate pages.</summary>
+    public static string PageOf(string spotId) {
+        string stage = StageOf(spotId);
+        if (stage != "DicePalace") {
+            return stage;
+        }
+        int first = spotId.IndexOf('/');
+        int second = spotId.IndexOf('/', first + 1);
+        string section = second < 0 ? string.Empty : spotId.Substring(first + 1, second - first - 1);
+        switch (section) {
+            case "Cigar": return DiceCigarPage;
+            case "Chips": return DiceChipsPage;
+            case "Rabbit": return DiceRabbitPage;
+            case "Roulette": return DiceRoulettePage;
+            case "MrChimes": return DiceMemoryPage;
+            default: return DiceMainPage;
+        }
+    }
+
+    /// <summary>The persisted fight/stage key behind a sidebar page.</summary>
+    public static string StageOfPage(string pageId) {
+        return pageId == "DicePalace" || pageId.StartsWith("DicePalace", StringComparison.Ordinal)
+            ? "DicePalace"
+            : pageId;
+    }
+
     /// <summary>Display names for fight-level stages; new bosses register theirs here.</summary>
     private static readonly Dictionary<string, string> StageLabels = new Dictionary<string, string>(StringComparer.Ordinal) {
         { "Devil", "The Devil" },
@@ -2024,7 +2062,17 @@ internal static class RngSpots {
         { "Pirate", "Captain Brineybeard" },
         { "FlyingMermaid", "Cala Maria" },
         { "Train", "Phantom Express" },
-        { "DicePalace", "King Dice" }
+        { "DicePalace", "King Dice" },
+        { DiceMainPage, "King Dice" },
+        { DiceBoozePage, "Tipsy Troop" },
+        { DiceChipsPage, "Chips Bettigan" },
+        { DiceCigarPage, "Mr. Wheezy" },
+        { DiceDominoPage, "Pip and Dot" },
+        { DiceRabbitPage, "Hopus Pocus" },
+        { DiceHorsePage, "Phear Lap" },
+        { DiceRoulettePage, "Pirouletta" },
+        { DiceEightBallPage, "Mangosteen" },
+        { DiceMemoryPage, "Mr. Chimes" }
 #if v1_3
         ,
         { "OldMan", "Glumstone The Giant" },

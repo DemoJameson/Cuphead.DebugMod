@@ -35,7 +35,11 @@ public class DebugMenuRoot : PluginComponent {
     private static readonly string[] BossOrder = {
         "Veggies", "Frogs", "Slime", "FlyingBlimp", "Flower", "ForestFollies", "Baroness",
         "FlyingBird", "FlyingGenie", "Clown", "Dragon", "FunfairFever", "Bee", "Robot",
-        "SallyStagePlay", "Mouse", "Pirate", "FlyingMermaid", "Train", "DicePalace", "Devil"
+        "SallyStagePlay", "Mouse", "Pirate", "FlyingMermaid", "Train",
+        RngSpots.DiceMainPage, RngSpots.DiceBoozePage, RngSpots.DiceChipsPage,
+        RngSpots.DiceCigarPage, RngSpots.DiceDominoPage, RngSpots.DiceRabbitPage,
+        RngSpots.DiceHorsePage, RngSpots.DiceRoulettePage, RngSpots.DiceEightBallPage,
+        RngSpots.DiceMemoryPage, "Devil"
 #if v1_3
         , "OldMan", "SnowCult", "Airplane", "FlyingCowboy", "RumRunners", "Saltbaker"
 #endif
@@ -61,7 +65,16 @@ public class DebugMenuRoot : PluginComponent {
         { "Pirate", Levels.Pirate },
         { "FlyingMermaid", Levels.FlyingMermaid },
         { "Train", Levels.Train },
-        { "DicePalace", Levels.DicePalaceMain }
+        { RngSpots.DiceMainPage, Levels.DicePalaceMain },
+        { RngSpots.DiceBoozePage, Levels.DicePalaceBooze },
+        { RngSpots.DiceChipsPage, Levels.DicePalaceChips },
+        { RngSpots.DiceCigarPage, Levels.DicePalaceCigar },
+        { RngSpots.DiceDominoPage, Levels.DicePalaceDomino },
+        { RngSpots.DiceRabbitPage, Levels.DicePalaceRabbit },
+        { RngSpots.DiceHorsePage, Levels.DicePalaceFlyingHorse },
+        { RngSpots.DiceRoulettePage, Levels.DicePalaceRoulette },
+        { RngSpots.DiceEightBallPage, Levels.DicePalaceEightBall },
+        { RngSpots.DiceMemoryPage, Levels.DicePalaceFlyingMemory }
 #if v1_3
         ,
         { "OldMan", Levels.OldMan },
@@ -273,7 +286,7 @@ public class DebugMenuRoot : PluginComponent {
         titleRect.pivot = new Vector2(0f, 0.5f);
         titleRect.offsetMin = new Vector2(MenuTheme.Padding, 0f);
         titleRect.offsetMax = new Vector2(-530f, 0f);
-        titleLabel = Ui.Label(title, "Cuphead DebugMod - RNG", MenuTheme.FontSizeTitle, MenuTheme.Accent, TextAnchor.MiddleLeft);
+        titleLabel = Ui.Label(title, "Cuphead DebugMod - Stages", MenuTheme.FontSizeTitle, MenuTheme.Accent, TextAnchor.MiddleLeft);
 
         GameObject prev = Ui.Create("ProfilePrev", header.transform);
         profilePrev = prev;
@@ -362,7 +375,7 @@ public class DebugMenuRoot : PluginComponent {
         Ui.Panel(sectionTitle, MenuTheme.SectionBg);
         GameObject sectionLabel = Ui.Create("Label", sectionTitle.transform);
         Ui.Stretch(sectionLabel);
-        Ui.Label(sectionLabel, "RNG", MenuTheme.FontSizeLabel, MenuTheme.Text, TextAnchor.MiddleLeft);
+        Ui.Label(sectionLabel, "Stages", MenuTheme.FontSizeLabel, MenuTheme.Text, TextAnchor.MiddleLeft);
         RectTransform sectionLabelRect = Ui.Rect(sectionLabel);
         sectionLabelRect.offsetMin = new Vector2(MenuTheme.Padding, 0f);
 
@@ -384,22 +397,21 @@ public class DebugMenuRoot : PluginComponent {
         sidebarListRect.offsetMin = new Vector2(0f, 0f);
         sidebarListRect.offsetMax = new Vector2(0f, 0f);
 
-        // One selectable row per migrated stage, straight below the RNG header. Keep the
+        // One selectable row per migrated stage, straight below the Stages header. Keep the
         // catalog order untouched; only the sidebar uses this explicit presentation order.
         bossTabs.Clear();
         List<string> stages = new List<string>();
         HashSet<string> remaining = new HashSet<string>(StringComparer.Ordinal);
         foreach (RngSpot spot in RngSpots.All) {
-            string stageId = RngSpots.StageOf(spot.Id);
+            string stageId = RngSpots.PageOf(spot.Id);
             if (remaining.Add(stageId)) {
                 stages.Add(stageId);
             }
         }
-        List<string> orderedStages = new List<string>(stages.Count);
+        List<string> orderedStages = new List<string>(stages.Count + BossOrder.Length);
         foreach (string stageId in BossOrder) {
-            if (remaining.Remove(stageId)) {
-                orderedStages.Add(stageId);
-            }
+            orderedStages.Add(stageId);
+            remaining.Remove(stageId);
         }
         foreach (string stageId in stages) {
             if (remaining.Contains(stageId)) {
@@ -582,14 +594,31 @@ public class DebugMenuRoot : PluginComponent {
         }
     }
 
-    private void LoadStage(string stageId, Level.Mode mode) {
+    private void LoadStage(string stageId, Level.Mode mode, DicePalaceLoadOptions options) {
         Levels level;
         if (!StageLevels.TryGetValue(stageId, out level)) {
             return;
         }
+        bool dicePalace = RngSpots.StageOfPage(stageId) == "DicePalace";
+        bool sameScene = Level.Current != null && Level.Current.CurrentLevel == level;
+        if (dicePalace) {
+            if (sameScene) {
+                DicePalaceLoadOptions.ClearLoadedStats();
+                if (stageId == RngSpots.DiceMainPage) {
+                    DicePalaceMainLevelGameInfo.CleanUpRetry();
+                }
+            }
+            options.Apply(stageId == RngSpots.DiceMainPage);
+        } else {
+            DicePalaceLoadOptions.ClearLast();
+        }
         Level.SetCurrentMode(mode);
         Close();
-        SceneLoader.LoadLevel(level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass);
+        if (dicePalace && sameScene) {
+            DicePalaceLoadOptions.LoadWithRetryTiming(level);
+        } else {
+            SceneLoader.LoadLevel(level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass);
+        }
     }
 
     private void HighlightStage() {
@@ -598,7 +627,7 @@ public class DebugMenuRoot : PluginComponent {
         }
         bool globals = page.ShowingGlobals;
         SetProfileControlsVisible(!globals);
-        titleLabel.text = globals ? "Cuphead DebugMod - Globals" : "Cuphead DebugMod - RNG";
+        titleLabel.text = globals ? "Cuphead DebugMod - Globals" : "Cuphead DebugMod - Stages";
         footerHint.text = globals
             ? "F7 close - global settings save automatically to the BepInEx config"
             : "F7 close - edits save to BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg";

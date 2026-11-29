@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
+using BepInEx.CupheadDebugMod.Components;
 using BepInEx.CupheadDebugMod.Config;
 using BepInEx.CupheadDebugMod.Rng;
 
@@ -22,7 +23,9 @@ internal sealed class RngPage {
     private readonly Text profileLabel;
     private readonly Text footerStatus;
     private readonly Button copyButton;
-    private readonly Action<string, Level.Mode> loadStage;
+    private readonly Action<string, Level.Mode, DicePalaceLoadOptions> loadStage;
+    private readonly Dictionary<string, DicePalaceLoadOptions> diceLoadOptionsByStage =
+        new Dictionary<string, DicePalaceLoadOptions>(StringComparer.Ordinal);
     private CanvasGroup canvasGroup;
 
     private Level.Mode tab = Level.Mode.Normal;
@@ -42,7 +45,7 @@ internal sealed class RngPage {
     private readonly HashSet<string> expandedForms = new HashSet<string>(StringComparer.Ordinal);
 
     public RngPage(RectTransform content, RectTransform tabs, Text profileLabel, Text footerStatus,
-        Button copyButton, Action<string, Level.Mode> loadStage) {
+        Button copyButton, Action<string, Level.Mode, DicePalaceLoadOptions> loadStage) {
         this.content = content;
         this.tabs = tabs;
         this.profileLabel = profileLabel;
@@ -54,6 +57,15 @@ internal sealed class RngPage {
         if (canvasGroup == null) {
             canvasGroup = content.gameObject.AddComponent<CanvasGroup>();
         }
+    }
+
+    private DicePalaceLoadOptions GetDiceLoadOptions(string stageId) {
+        DicePalaceLoadOptions options;
+        if (!diceLoadOptionsByStage.TryGetValue(stageId, out options)) {
+            options = new DicePalaceLoadOptions();
+            diceLoadOptionsByStage.Add(stageId, options);
+        }
+        return options;
     }
 
     public void Refresh() {
@@ -264,7 +276,7 @@ internal sealed class RngPage {
         string lastGroup = null;
         bool advanced = Settings.EnablePatternForms.Value;
         foreach (RngSpot spot in RngSpots.All) {
-            if (RngSpots.StageOf(spot.Id) != SelectedStage) {
+            if (RngSpots.PageOf(spot.Id) != SelectedStage) {
                 continue;
             }
             if (!spot.IsAvailable(tab)) {
@@ -348,7 +360,7 @@ internal sealed class RngPage {
         y += MenuTheme.SectionHeight + Gap;
 
         if (Settings.EnablePatternForms.Value) {
-            FormSetCard card = new FormSetCard(this, stageId, tab);
+            FormSetCard card = new FormSetCard(this, RngSpots.StageOfPage(stageId), tab);
             y = card.Build(content, y);
         }
         return y;
@@ -373,34 +385,95 @@ internal sealed class RngPage {
         }
 
         float right = MenuTheme.Padding;
+        bool dicePalace = RngSpots.StageOfPage(SelectedStage) == "DicePalace";
         AddTabButton(row, "Expert", Level.Mode.Hard, ref right);
         AddTabButton(row, "Regular", Level.Mode.Normal, ref right);
         AddTabButton(row, "Simple", Level.Mode.Easy, ref right);
         AddLoadBossButton(row, ref right);
-        Ui.RowLabel(row, "Difficulty", MenuTheme.FontSizeLabel, MenuTheme.TextDim,
-            MenuTheme.Padding, right + MenuTheme.Padding);
+
+        if (dicePalace) {
+            DicePalaceLoadOptions options = GetDiceLoadOptions(SelectedStage);
+            AddCompactTicker(row, "DiceSuper", "Super", 48f, 0f, 50f, 5f, 2,
+                options.SuperMeter, ticker => {
+                    options.SuperMeter = ticker.Value;
+                    ticker.SetValue(options.SuperMeter);
+                }, ref right);
+            AddCompactTicker(row, "DiceHP", "HP", 28f, 1f, 9f, 1f, 0,
+                options.Health, ticker => {
+                    options.Health = Mathf.RoundToInt(ticker.Value);
+                    ticker.SetValue(options.Health);
+                }, ref right);
+            if (SelectedStage == RngSpots.DiceMainPage) {
+                AddStartingSpotCycle(row, ref right, options);
+            }
+        } else {
+            Ui.RowLabel(row, "Difficulty", MenuTheme.FontSizeLabel, MenuTheme.TextDim,
+                MenuTheme.Padding, right + MenuTheme.Padding);
+        }
     }
 
-    private void AddLoadBossButton(GameObject row, ref float right) {
+    private void AddLoadBossButton(GameObject row, ref float right, float gap = 14f) {
+        string stageId = SelectedStage;
+        DicePalaceLoadOptions options = GetDiceLoadOptions(stageId);
         GameObject buttonGo = Ui.TextButton(row.transform, "LoadStage", "Load Stage",
-            MenuTheme.LoadBossButtonWidth, 36f, () => loadStage(SelectedStage, tab), MenuTheme.FontSizeButton);
+            MenuTheme.LoadBossButtonWidth, 36f, () => loadStage(stageId, tab, options), MenuTheme.FontSizeButton);
         RectTransform rt = Ui.Rect(buttonGo);
         rt.anchorMin = new Vector2(1f, 0.5f);
         rt.anchorMax = new Vector2(1f, 0.5f);
         rt.pivot = new Vector2(1f, 0.5f);
         rt.anchoredPosition = new Vector2(-right, 0f);
-        right += MenuTheme.LoadBossButtonWidth + 14f;
+        right += MenuTheme.LoadBossButtonWidth + gap;
     }
 
-    private void AddTabButton(GameObject row, string label, Level.Mode mode, ref float right) {
+    private void AddCompactTicker(GameObject row, string name, string label, float labelWidth,
+        float min, float max, float step, int decimals, float initial, Action<UiSliderField> onCommit,
+        ref float right) {
+        GameObject labelGo = Ui.Create(name + "Label", row.transform);
+        Ui.PlaceRight(labelGo, right);
+        RectTransform labelRect = Ui.Rect(labelGo);
+        labelRect.sizeDelta = new Vector2(labelWidth, 24f);
+        Ui.Label(labelGo, label, MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleRight);
+
+        UiSliderField ticker = null;
+        ticker = UiSliderField.Create(row.transform, name, 80f, 36f, min, max, step, step,
+            decimals, initial, false, null, null, null, () => onCommit(ticker), null, false);
+        Ui.PlaceRight(ticker.Root, right + labelWidth + 2f);
+        right += labelWidth + 2f + 80f + 2f;
+    }
+
+    private void AddStartingSpotCycle(GameObject row, ref float right, DicePalaceLoadOptions options) {
+        const float labelWidth = 44f;
+        int selected = options.StartingSpace;
+        GameObject labelGo = Ui.Create("DiceSpotLabel", row.transform);
+        Ui.PlaceRight(labelGo, right);
+        RectTransform labelRect = Ui.Rect(labelGo);
+        labelRect.sizeDelta = new Vector2(labelWidth, 24f);
+        Ui.Label(labelGo, "Spot", MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleRight);
+
+        UiCycle cycle = null;
+        cycle = UiCycle.Create(row.transform, "DiceStartingSpot", 200f, 36f,
+            DicePalaceLoadOptions.StartingSpaceLabels[selected], () => Cycle(-1), () => Cycle(1));
+        Ui.PlaceRight(cycle.Root, right + labelWidth + 4f);
+        right += labelWidth + 4f + 200f + 8f;
+
+        void Cycle(int direction) {
+            selected = (selected + direction + DicePalaceLoadOptions.StartingSpaceLabels.Length) %
+                DicePalaceLoadOptions.StartingSpaceLabels.Length;
+            options.StartingSpace = selected;
+            cycle.SetText(DicePalaceLoadOptions.StartingSpaceLabels[selected]);
+        }
+    }
+
+    private void AddTabButton(GameObject row, string label, Level.Mode mode, ref float right,
+        float width = 104f, float gap = 12f) {
         GameObject buttonGo = Ui.Create("Tab_" + label, row.transform);
         RectTransform rt = Ui.Rect(buttonGo);
         rt.anchorMin = new Vector2(1f, 0.5f);
         rt.anchorMax = new Vector2(1f, 0.5f);
         rt.pivot = new Vector2(1f, 0.5f);
         rt.anchoredPosition = new Vector2(-right, 0f);
-        rt.sizeDelta = new Vector2(104f, 36f);
-        right += 112f;
+        rt.sizeDelta = new Vector2(width, 36f);
+        right += width + gap;
 
         bool selected = tab == mode;
         Ui.MakeButton(buttonGo, () => {

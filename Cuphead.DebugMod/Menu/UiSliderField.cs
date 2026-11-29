@@ -12,8 +12,9 @@ namespace BepInEx.CupheadDebugMod.Menu;
 /// [==========o-------] [ 80 |^] [|v]
 /// The track is draggable anywhere over its full height (snaps to `snap` increments while
 /// dragging), the box accepts typed values (committed with Enter or a click elsewhere), and
-/// the arrows step by `step`. Limits can be supplied dynamically — attempts beyond them are
-/// clamped and shown as a ghosted track region so it is visible why the value did not move.
+/// the arrows step by `step`. Trackless mode keeps only the compact box and arrows.
+/// Limits can be supplied dynamically — attempts beyond them are clamped and shown as a
+/// ghosted track region so it is visible why the value did not move.
 /// </summary>
 internal sealed class UiSliderField {
     private readonly float min;
@@ -22,6 +23,7 @@ internal sealed class UiSliderField {
     private readonly float snap;
     private readonly int decimals;
     private readonly bool lockable;
+    private readonly bool showTrack;
 
     private GameObject root;
     private RectTransform hitRect;
@@ -63,13 +65,15 @@ internal sealed class UiSliderField {
         get { return locked; }
     }
 
-    private UiSliderField(float min, float max, float step, float snap, int decimals, bool lockable) {
+    private UiSliderField(float min, float max, float step, float snap, int decimals, bool lockable,
+        bool showTrack) {
         this.min = min;
         this.max = max;
         this.step = step;
         this.snap = snap;
         this.decimals = decimals;
         this.lockable = lockable;
+        this.showTrack = showTrack;
     }
 
     public static UiSliderField Create(
@@ -88,9 +92,10 @@ internal sealed class UiSliderField {
         Func<float> limitMax,
         Action<float> onDrag,
         Action onCommit,
-        Action<bool> onLockToggle
+        Action<bool> onLockToggle,
+        bool showTrack = true
     ) {
-        UiSliderField slider = new UiSliderField(min, max, step, snap, decimals, lockable);
+        UiSliderField slider = new UiSliderField(min, max, step, snap, decimals, lockable, showTrack);
         slider.limitMin = limitMin;
         slider.limitMax = limitMax;
         slider.onDrag = onDrag;
@@ -104,7 +109,7 @@ internal sealed class UiSliderField {
         rootRect.pivot = new Vector2(1f, 0.5f);
 
         float rightReserved = lockable ? 110f : 88f;
-        float trackWidth = width - rightReserved;
+        float trackWidth = Mathf.Max(0f, width - rightReserved);
 
         // invisible hit area over the whole track column so dragging is not pixel-precise
         GameObject hit = Ui.Create("Hit", slider.root.transform);
@@ -160,14 +165,21 @@ internal sealed class UiSliderField {
         handleRect.pivot = new Vector2(0.5f, 0.5f);
         handleRect.sizeDelta = new Vector2(7f, 14f);
 
+        if (!showTrack) {
+            hit.SetActive(false);
+            track.SetActive(false);
+        }
+
         // value box
         GameObject box = Ui.Create("Box", slider.root.transform);
         RectTransform boxRect = Ui.Rect(box);
         boxRect.anchorMin = new Vector2(1f, 0.5f);
         boxRect.anchorMax = new Vector2(1f, 0.5f);
         boxRect.pivot = new Vector2(1f, 0.5f);
-        boxRect.anchoredPosition = new Vector2(-20f, 0f);
-        boxRect.sizeDelta = new Vector2(64f, height - 4f);
+        float boxOffset = showTrack ? 20f : 18f;
+        float boxWidth = showTrack ? 64f : 54f;
+        boxRect.anchoredPosition = new Vector2(-boxOffset, 0f);
+        boxRect.sizeDelta = new Vector2(boxWidth, height - 4f);
         slider.boxBg = box.AddComponent<Image>();
         slider.boxBg.color = MenuTheme.ButtonBg;
         slider.boxBg.raycastTarget = true;
@@ -215,7 +227,7 @@ internal sealed class UiSliderField {
         rect.pivot = new Vector2(1f, 0.5f);
         float half = (height - 4f) / 2f;
         rect.anchoredPosition = new Vector2(0f, up ? half / 2f : -half / 2f);
-        rect.sizeDelta = new Vector2(16f, half);
+        rect.sizeDelta = new Vector2(showTrack ? 16f : 14f, half);
         Button button = Ui.MakeButton(arrow, () => Step(up ? 1 : -1), MenuTheme.ButtonBg);
         GameObject iconGo = Ui.Create("Icon", arrow.transform);
         RectTransform iconRect = Ui.Rect(iconGo);

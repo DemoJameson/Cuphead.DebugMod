@@ -150,9 +150,9 @@ public class Settings : PluginComponent {
 
         ShowUnusedLevels = config.Bind("Misc", "Show Unused Levels / Items", false, --order, browsable: false);
 
-        // Every boss's RNG moved into the in-game RNG menu (profiles live in
+        // Every boss's RNG moved into the in-game menu (profiles live in
         // BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg); the legacy entries are gone.
-        RngMenu = config.Bind("Menu", "Debug RNG Menu", new KeyboardShortcut(KeyCode.F7), --order);
+        RngMenu = config.Bind("Menu", "In-game Menu", new KeyboardShortcut(KeyCode.F7), --order);
         EnablePatternForms = config.Bind("Menu", "Enable Pattern Forms", false, --order, browsable: false);
     }
 
