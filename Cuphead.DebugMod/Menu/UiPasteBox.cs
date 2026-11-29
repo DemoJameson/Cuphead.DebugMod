@@ -248,17 +248,26 @@ internal static class UiPasteBox {
         if (activeText == null || editBuffer == null) {
             return editBuffer == null ? 0 : editBuffer.Length;
         }
+        RectTransform viewport = activeScroll != null ? activeScroll.viewport : activeText.rectTransform;
         Vector2 local;
-        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(activeText.rectTransform, screenPoint, null, out local)) {
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(viewport, screenPoint, null, out local)) {
             return editBuffer.Length;
         }
-        float lineHeight = UiCaret.LineHeight(activeText);
-        float height = activeText.rectTransform.rect.height;
-        int line = (int)Mathf.Clamp(Mathf.FloorToInt((height * 0.5f - local.y) / lineHeight), 0, editBuffer.LineCount - 1);
+        float viewportHeight = viewport.rect.height;
+        float viewportWidth = viewport.rect.width;
+        float maxScroll = activeScroll != null
+            ? Mathf.Max(0f, activeContent.rect.height - viewportHeight)
+            : 0f;
+        float scrollOffset = activeScroll != null
+            ? (1f - activeScroll.verticalNormalizedPosition) * maxScroll
+            : 0f;
+        float yFromTop = viewportHeight * 0.5f - local.y + scrollOffset;
+        float lineHeight = UiCaret.MultilineLineHeight(activeText, editBuffer.LineCount);
+        int line = (int)Mathf.Clamp(Mathf.FloorToInt(yFromTop / lineHeight), 0, editBuffer.LineCount - 1);
         int lineStart = editBuffer.LineStart(line);
         int lineEnd = editBuffer.LineEnd(lineStart);
         string lineText = editBuffer.Text.Substring(lineStart, lineEnd - lineStart);
-        float target = local.x + activeText.rectTransform.rect.width * 0.5f;
+        float target = local.x + viewportWidth * 0.5f;
         int best = 0;
         float bestDistance = Mathf.Abs(UiCaret.MeasureText(activeText, string.Empty) - target);
         for (int i = 1; i <= lineText.Length; i++) {
@@ -338,7 +347,7 @@ internal static class UiPasteBox {
         float viewportHeight = activeScroll.viewport.rect.height;
         float contentHeight = activeContent.rect.height;
         float maxScroll = Mathf.Max(0f, contentHeight - viewportHeight);
-        float lineHeight = UiCaret.LineHeight(activeText);
+        float lineHeight = UiCaret.MultilineLineHeight(activeText, editBuffer.LineCount);
         float caretTop = line * lineHeight;
         float caretBottom = caretTop + lineHeight;
         float offset = (1f - activeScroll.verticalNormalizedPosition) * maxScroll;

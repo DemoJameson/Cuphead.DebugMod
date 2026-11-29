@@ -95,7 +95,7 @@ internal sealed class UiCaret {
         float prefixWidth = MeasureText(text, lineText.Substring(0, Math.Max(0, Math.Min(column, lineText.Length))));
         float width = text.rectTransform.rect.width;
         float height = text.rectTransform.rect.height;
-        float lineHeight = LineHeight(text);
+        float lineHeight = MultilineLineHeight(text, buffer.LineCount);
         float x = prefixWidth - width * 0.5f;
         float y = height * 0.5f - line * lineHeight - lineHeight * 0.5f;
         PositionCentered(x, y, lineHeight);
@@ -122,6 +122,13 @@ internal sealed class UiCaret {
         TextGenerator generator = new TextGenerator();
         float measuredHeight = generator.GetPreferredHeight("Ag", settings);
         return Mathf.Max(Mathf.Max(text.fontSize * Mathf.Max(1f, text.lineSpacing), measuredHeight), 1f);
+    }
+
+    public static float MultilineLineHeight(Text text, int lineCount) {
+        if (text != null && lineCount > 0 && text.preferredHeight > 1f) {
+            return Mathf.Max(1f, text.preferredHeight / lineCount);
+        }
+        return LineHeight(text);
     }
 
     public static void Tick() {

@@ -650,8 +650,13 @@ internal static class SequenceUi {
         scroll.viewport = viewport;
         UiPasteBox.Register(boxKey, boxText, boxBg, frameBg, scroll, caret);
         UiPasteBox.ResizeBuffer(boxKey, textRect, viewport.rect.height);
-        Ui.MakeButton(box, null, new Color(0f, 0f, 0f, 0f));
-        PasteBoxClick click = box.AddComponent<PasteBoxClick>();
+
+        GameObject inputHit = Ui.Create("InputHit", box.transform);
+        Ui.Stretch(inputHit);
+        Image inputImage = inputHit.AddComponent<Image>();
+        inputImage.color = new Color(0f, 0f, 0f, 0f);
+        inputImage.raycastTarget = true;
+        PasteBoxClick click = inputHit.AddComponent<PasteBoxClick>();
         click.Key = boxKey;
         click.Text = boxText;
         click.Background = boxBg;
