@@ -16,6 +16,7 @@ namespace BepInEx.CupheadDebugMod.Menu;
 public class DebugMenuRoot : PluginComponent {
     private GameObject root;
     private Canvas menuCanvas;
+    public bool IsOpen => open;
     private RectTransform windowRect;
     private Rect lastPaintedRect;
     private RngPage page;
@@ -26,6 +27,46 @@ public class DebugMenuRoot : PluginComponent {
     private bool prevCursorVisible;
     private CursorLockMode prevCursorLock;
     private RewiredStandaloneInputModule rewiredModule;
+    private static readonly string[] BossOrder = {
+        "Veggies", "Frogs", "Slime", "FlyingBlimp", "Flower", "ForestFollies", "Baroness",
+        "FlyingBird", "FlyingGenie", "Clown", "Dragon", "FunfairFever", "Bee", "Robot",
+        "SallyStagePlay", "Mouse", "Pirate", "FlyingMermaid", "Train", "DicePalace", "Devil"
+#if v1_3
+        , "OldMan", "SnowCult", "Airplane", "FlyingCowboy", "RumRunners", "Saltbaker"
+#endif
+    };
+    private static readonly Dictionary<string, Levels> StageLevels = new Dictionary<string, Levels>(StringComparer.Ordinal) {
+        { "Devil", Levels.Devil },
+        { "Frogs", Levels.Frogs },
+        { "Slime", Levels.Slime },
+        { "Veggies", Levels.Veggies },
+        { "FlyingBlimp", Levels.FlyingBlimp },
+        { "ForestFollies", Levels.Platforming_Level_1_1 },
+        { "Flower", Levels.Flower },
+        { "Baroness", Levels.Baroness },
+        { "FunfairFever", Levels.Platforming_Level_2_1 },
+        { "FlyingBird", Levels.FlyingBird },
+        { "FlyingGenie", Levels.FlyingGenie },
+        { "Clown", Levels.Clown },
+        { "Dragon", Levels.Dragon },
+        { "Bee", Levels.Bee },
+        { "Robot", Levels.Robot },
+        { "SallyStagePlay", Levels.SallyStagePlay },
+        { "Mouse", Levels.Mouse },
+        { "Pirate", Levels.Pirate },
+        { "FlyingMermaid", Levels.FlyingMermaid },
+        { "Train", Levels.Train },
+        { "DicePalace", Levels.DicePalaceMain }
+#if v1_3
+        ,
+        { "OldMan", Levels.OldMan },
+        { "FlyingCowboy", Levels.FlyingCowboy },
+        { "SnowCult", Levels.SnowCult },
+        { "Airplane", Levels.Airplane },
+        { "RumRunners", Levels.RumRunners },
+        { "Saltbaker", Levels.Saltbaker }
+#endif
+    };
     private readonly List<BossTab> bossTabs = new List<BossTab>();
     private RectTransform sidebarViewportRect;
     private RectTransform sidebarListRect;
@@ -38,6 +79,7 @@ public class DebugMenuRoot : PluginComponent {
     /// <summary>One selectable boss row in the sidebar; the selected one is highlighted.</summary>
     private sealed class BossTab {
         public string StageId;
+        public float Y;
         public Image Highlight;
         public Text Label;
     }
@@ -156,11 +198,9 @@ public class DebugMenuRoot : PluginComponent {
     }
 
     private void EnableMouseInput() {
-        if (rewiredModule == null) {
-            rewiredModule = FindObjectOfType<RewiredStandaloneInputModule>();
-        }
+        rewiredModule = LevelSelectorFixer.FindInputModule();
         if (rewiredModule != null) {
-            rewiredModule.allowMouseInput = true;
+            LevelSelectorFixer.ApplyMouseInput(true);
             return;
         }
 
@@ -172,13 +212,8 @@ public class DebugMenuRoot : PluginComponent {
     }
 
     private void RestoreMouseInput() {
-        if (rewiredModule == null) {
-            rewiredModule = FindObjectOfType<RewiredStandaloneInputModule>();
-        }
-        if (rewiredModule != null) {
-            // Same rule LevelSelectorFixer applies on scene changes.
-            rewiredModule.allowMouseInput = PluginComponent.CurrentSceneName == nameof(Scenes.scene_menu);
-        }
+        rewiredModule = LevelSelectorFixer.FindInputModule();
+        LevelSelectorFixer.ApplyMouseInput(false);
     }
 
     private void EnsureUi() {
@@ -337,16 +372,31 @@ public class DebugMenuRoot : PluginComponent {
         sidebarListRect.offsetMin = new Vector2(0f, 0f);
         sidebarListRect.offsetMax = new Vector2(0f, 0f);
 
-        // one selectable row per migrated stage, straight below the RNG header
+        // One selectable row per migrated stage, straight below the RNG header. Keep the
+        // catalog order untouched; only the sidebar uses this explicit presentation order.
         bossTabs.Clear();
-        float y = 4f;
-        string lastStageId = null;
+        List<string> stages = new List<string>();
+        HashSet<string> remaining = new HashSet<string>(StringComparer.Ordinal);
         foreach (RngSpot spot in RngSpots.All) {
             string stageId = RngSpots.StageOf(spot.Id);
-            if (stageId == lastStageId) {
-                continue;
+            if (remaining.Add(stageId)) {
+                stages.Add(stageId);
             }
-            lastStageId = stageId;
+        }
+        List<string> orderedStages = new List<string>(stages.Count);
+        foreach (string stageId in BossOrder) {
+            if (remaining.Remove(stageId)) {
+                orderedStages.Add(stageId);
+            }
+        }
+        foreach (string stageId in stages) {
+            if (remaining.Contains(stageId)) {
+                orderedStages.Add(stageId);
+            }
+        }
+
+        float y = 4f;
+        foreach (string stageId in orderedStages) {
             BuildBossTab(list, stageId, RngSpots.StageLabel(stageId), y);
             y += 50f;
         }
@@ -442,7 +492,8 @@ public class DebugMenuRoot : PluginComponent {
                 Vector2 local;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(sidebarTrackRect, Input.mousePosition, null, out local);
                 float thumbHeight = ThumbHeight(viewportHeight, contentHeight, trackHeight);
-                float fromTop = Mathf.Clamp(local.y + trackHeight / 2f - sidebarThumbGrabOffset, 0f, trackHeight - thumbHeight);
+                float pointerFromTop = trackHeight / 2f - local.y;
+                float fromTop = Mathf.Clamp(pointerFromTop - sidebarThumbGrabOffset, 0f, trackHeight - thumbHeight);
                 sidebarScrollY = maxScroll > 0f ? fromTop / Mathf.Max(1f, trackHeight - thumbHeight) * maxScroll : 0f;
                 ApplySidebarScroll();
             }
@@ -451,7 +502,7 @@ public class DebugMenuRoot : PluginComponent {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(sidebarTrackRect, Input.mousePosition, null, out local);
             float thumbHeight = ThumbHeight(viewportHeight, contentHeight, trackHeight);
             float thumbTop = sidebarScrollY / Mathf.Max(1f, maxScroll) * (trackHeight - thumbHeight);
-            sidebarThumbGrabOffset = local.y + trackHeight / 2f - thumbTop;
+            sidebarThumbGrabOffset = trackHeight / 2f - local.y - thumbTop;
             sidebarThumbDrag = true;
         }
     }
@@ -492,6 +543,7 @@ public class DebugMenuRoot : PluginComponent {
     private void BuildBossTab(GameObject sidebar, string stageId, string label, float y) {
         BossTab tab = new BossTab();
         tab.StageId = stageId;
+        tab.Y = y;
 
         GameObject row = Ui.Create("Boss_" + stageId, sidebar.transform);
         RectTransform rowRect = Ui.Rect(row);
@@ -528,15 +580,41 @@ public class DebugMenuRoot : PluginComponent {
         }
     }
 
+    private void LoadStage(string stageId, Level.Mode mode) {
+        Levels level;
+        if (!StageLevels.TryGetValue(stageId, out level)) {
+            return;
+        }
+        Level.SetCurrentMode(mode);
+        Close();
+        SceneLoader.LoadLevel(level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass);
+    }
+
     private void HighlightStage() {
         if (page == null) {
             return;
         }
         string selected = page.SelectedStage;
+        BossTab selectedTab = null;
         foreach (BossTab tab in bossTabs) {
             bool active = tab.StageId == selected;
             tab.Highlight.enabled = active;
             tab.Label.color = active ? MenuTheme.WindowBg : MenuTheme.Text;
+            if (active) {
+                selectedTab = tab;
+            }
+        }
+        if (selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
+            float viewportHeight = sidebarViewportRect.rect.height;
+            float maxScroll = Mathf.Max(0f, sidebarListRect.rect.height - viewportHeight);
+            float rowBottom = selectedTab.Y + 46f;
+            if (selectedTab.Y < sidebarScrollY) {
+                sidebarScrollY = selectedTab.Y;
+            } else if (rowBottom > sidebarScrollY + viewportHeight) {
+                sidebarScrollY = rowBottom - viewportHeight;
+            }
+            sidebarScrollY = Mathf.Clamp(sidebarScrollY, 0f, maxScroll);
+            ApplySidebarScroll();
         }
     }
 
@@ -570,12 +648,21 @@ public class DebugMenuRoot : PluginComponent {
     }
 
     private void BuildContent(GameObject window) {
+        GameObject tabs = Ui.Create("DifficultyTabs", window.transform);
+        RectTransform tabsRect = Ui.Rect(tabs);
+        tabsRect.anchorMin = new Vector2(0f, 1f);
+        tabsRect.anchorMax = new Vector2(1f, 1f);
+        tabsRect.pivot = new Vector2(0f, 1f);
+        tabsRect.offsetMin = new Vector2(MenuTheme.SidebarWidth, -MenuTheme.HeaderHeight - MenuTheme.DifficultyTabsHeight);
+        tabsRect.offsetMax = new Vector2(0f, -MenuTheme.HeaderHeight);
+        Ui.Panel(tabs, MenuTheme.WindowBg);
+
         GameObject scroll = Ui.Create("Scroll", window.transform);
         RectTransform scrollRect = Ui.Rect(scroll);
         scrollRect.anchorMin = new Vector2(0f, 0f);
         scrollRect.anchorMax = new Vector2(1f, 1f);
-        scrollRect.offsetMin = new Vector2(MenuTheme.SidebarWidth, MenuTheme.FooterHeight);
-        scrollRect.offsetMax = new Vector2(0f, -MenuTheme.HeaderHeight);
+        scrollRect.offsetMin = new Vector2(MenuTheme.SidebarWidth, MenuTheme.FooterHeight + MenuTheme.DifficultyTabsHeight);
+        scrollRect.offsetMax = new Vector2(0f, -MenuTheme.HeaderHeight - MenuTheme.DifficultyTabsHeight);
 
         ScrollRect scrollRectComponent = scroll.AddComponent<ScrollRect>();
         scrollRectComponent.horizontal = false;
@@ -600,6 +687,6 @@ public class DebugMenuRoot : PluginComponent {
         scrollRectComponent.viewport = viewport.GetComponent<RectTransform>();
         scrollRectComponent.content = contentRect;
 
-        page = new RngPage(contentRect, profileLabel, footerStatus, copyToCustomButton);
+        page = new RngPage(contentRect, tabsRect, profileLabel, footerStatus, copyToCustomButton, LoadStage);
     }
 }

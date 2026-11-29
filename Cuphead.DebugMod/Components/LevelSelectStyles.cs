@@ -278,6 +278,33 @@ public static class LevelSelectList_SetupList_Patch
         public int index;
     }
 
+    private static bool TryGetLevelForScene(Scenes scene, out Levels level)
+    {
+        string sceneName = Enum.GetName(typeof(Scenes), scene);
+        foreach (Levels candidate in Enum.GetValues(typeof(Levels)))
+        {
+            if (LevelProperties.GetLevelScene(candidate) == sceneName)
+            {
+                level = candidate;
+                return true;
+            }
+        }
+        level = default(Levels);
+        return false;
+    }
+
+    private static void FixLevelButton(UnityEngine.UI.Button button, Scenes scene)
+    {
+        Levels level;
+        if (!TryGetLevelForScene(scene, out level))
+        {
+            return;
+        }
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(() => SceneLoader.LoadLevel(
+            level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass));
+    }
+
     [HarmonyPostfix]
     private static void Postfix(LevelSelectList __instance)
     {
@@ -285,8 +312,13 @@ public static class LevelSelectList_SetupList_Patch
 
         foreach (UnityEngine.UI.Button b in __instance.contentPanel.GetComponentsInChildren<UnityEngine.UI.Button>(true))
         {
-            Scenes scene;
-            if (Enum.IsDefined(typeof(Scenes), b.name) && entries.TryGetValue(scene = (Scenes)Enum.Parse(typeof(Scenes), b.name), out var entryData))
+            if (!Enum.IsDefined(typeof(Scenes), b.name))
+            {
+                continue;
+            }
+            Scenes scene = (Scenes)Enum.Parse(typeof(Scenes), b.name);
+            FixLevelButton(b, scene);
+            if (entries.TryGetValue(scene, out var entryData))
             {
                 buttonList.Add(new EntryButtonInfo { button = b, data = entryData, index = entryData.index });
             }

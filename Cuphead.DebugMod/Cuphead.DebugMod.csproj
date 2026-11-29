@@ -106,7 +106,6 @@
     <ItemGroup>
         <Compile Remove="libs\**" />
         <Compile Condition=" '$(ConfigurationGroup)' != '1.0~1.1' " Remove="Components\EnableDebugConsole.cs" />
-        <Compile Condition=" '$(ConfigurationGroup)' != '1.3+' " Remove="Components\LevelSelectorFixer.cs" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,9 +1,12 @@
 ﻿using BepInEx.CupheadDebugMod.Components.RNG;
+using System;
+using System.Collections;
 using System.Reflection;
 using BepInEx.CupheadDebugMod.Config;
 using HarmonyLib;
 using MonoMod.Cil;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using OpCodes = Mono.Cecil.Cil.OpCodes;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -13,9 +16,20 @@ namespace BepInEx.CupheadDebugMod.Components;
 [HarmonyPatch]
 public class Misc : PluginComponent {
     private static bool damageMultiplierEnabled;
+    private static bool quickRestartPending;
+    private static bool sceneFadeComplete;
+    private static Levels? pendingQuickRestartLevel;
+    private static bool restoreQuickRetryVolumes;
+    private static float quickRetryBgmVolume;
+    private static float quickRestartSfxVolume;
+    private static readonly FieldInfo SceneLoaderLoadingField = AccessTools.Field(typeof(SceneLoader), "currentlyLoading");
+    private static readonly FieldInfo SceneLoaderDoneLoadingField = AccessTools.Field(typeof(SceneLoader), "doneLoadingSceneAsync");
+    private Action keyUpdateHandler;
 
     private void Awake() {
-        Settings.OnKeyUpdate += () => {
+        SceneLoader.OnFadeInStartEvent += OnSceneFadeInStart;
+        SceneLoader.OnFadeInEndEvent += OnSceneFadeInEnd;
+        keyUpdateHandler = () => {
             if (Settings.SwapBetweenFrameLimit.IsDownEx()) {
                 SwapBetweenFrameLimit();
             }
@@ -81,18 +95,136 @@ public class Misc : PluginComponent {
                 }
             }
         };
+        Settings.OnKeyUpdate += keyUpdateHandler;
+    }
+
+    private void OnDestroy() {
+        SceneLoader.OnFadeInStartEvent -= OnSceneFadeInStart;
+        SceneLoader.OnFadeInEndEvent -= OnSceneFadeInEnd;
+        if (keyUpdateHandler != null) {
+            Settings.OnKeyUpdate -= keyUpdateHandler;
+        }
+    }
+
+#if v1_3
+    [HarmonyPatch(typeof(SceneLoader), "load")]
+    [HarmonyPrefix]
+    private static void MarkSceneLoadStarted() {
+        sceneFadeComplete = false;
+    }
+#endif
+
+    [HarmonyPatch(typeof(SceneLoader), "ResetBgmVolume")]
+    [HarmonyPostfix]
+    private static void RestoreQuickRetryVolumesAfterLoad() {
+        if (!restoreQuickRetryVolumes) {
+            return;
+        }
+        AudioManager.bgmOptionsVolume = quickRetryBgmVolume;
+        AudioManager.sfxOptionsVolume = quickRestartSfxVolume;
+        restoreQuickRetryVolumes = false;
+    }
+
+    private static void OnSceneFadeInStart(float duration) {
+        sceneFadeComplete = false;
+    }
+
+    private static void OnSceneFadeInEnd() {
+        sceneFadeComplete = true;
+        if (pendingQuickRestartLevel.HasValue) {
+            RetargetPendingSceneLoad();
+        }
     }
 
     private static void TryQuickRetry() {
+        if (quickRestartPending) {
+            return;
+        }
+
+        Level level = Level.Current;
         if (PauseManager.state != PauseManager.State.Paused &&
-            Level.Current.type is Level.Type.Battle or Level.Type.Platforming) {
-            PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerOne, canSwitch: false);
-            PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerTwo, canSwitch: false);
-            SceneLoader.ReloadLevel();
-            if (Level.IsDicePalaceMain || Level.IsDicePalace) {
-                DicePalaceMainLevelGameInfo.CleanUpRetry();
+            level != null &&
+            level.type is Level.Type.Battle or Level.Type.Platforming) {
+            if (!SceneLoader.CurrentlyLoading) {
+                PerformQuickRetry();
+                return;
+            }
+            if (level.Ending &&
+                Enum.GetName(typeof(SceneLoader.Transition), SceneLoader.properties.transitionStart) != "None" &&
+                !sceneFadeComplete) {
+                if (TryInterruptSceneLoad()) {
+                    return;
+                }
+                pendingQuickRestartLevel = SceneLoader.CurrentLevel;
+                quickRestartPending = true;
+                return;
             }
         }
+
+        if (SceneLoader.CurrentlyLoading) {
+            quickRestartPending = true;
+            SceneLoader.instance.StartCoroutine(LoadLastLevelAfterTransition());
+        } else {
+            LoadLastLevel();
+        }
+    }
+
+    private static void PerformQuickRetry() {
+        PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerOne, canSwitch: false);
+        PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerTwo, canSwitch: false);
+        SceneLoader.ReloadLevel();
+        if (Level.IsDicePalaceMain || Level.IsDicePalace) {
+            DicePalaceMainLevelGameInfo.CleanUpRetry();
+        }
+    }
+
+    private static bool TryInterruptSceneLoad() {
+        if (SceneLoaderLoadingField == null || SceneLoaderDoneLoadingField == null) {
+            return false;
+        }
+
+        Traverse loader = Traverse.Create(SceneLoader.instance);
+        quickRetryBgmVolume = loader.Field("bgmVolumeStart").GetValue<float>();
+        quickRestartSfxVolume = loader.Field("sfxVolumeStart").GetValue<float>();
+        restoreQuickRetryVolumes = true;
+        SceneLoader.instance.StopAllCoroutines();
+        SceneLoader.properties.Reset();
+        SceneLoaderLoadingField.SetValue(null, false);
+        SceneLoaderDoneLoadingField.SetValue(SceneLoader.instance, false);
+        SceneLoader.IsInIrisTransition = false;
+#if v1_3
+        SceneLoader.IsInBlurTransition = false;
+#endif
+        Traverse.Create<SceneLoader>().Property("SceneName").SetValue(SceneManager.GetActiveScene().name);
+        SceneLoader.EndTransitionDelay = 0.6f;
+        PerformQuickRetry();
+        return true;
+    }
+
+    private static void RetargetPendingSceneLoad() {
+        Levels level = pendingQuickRestartLevel.Value;
+        pendingQuickRestartLevel = null;
+        quickRestartPending = false;
+        SceneLoader.SetCurrentLevel(level);
+        Traverse loader = Traverse.Create<SceneLoader>();
+        loader.Property("SceneName").SetValue(LevelProperties.GetLevelScene(level));
+        loader.Property("CurrentContext").SetValue(null);
+        SceneLoader.properties.transitionEnd = SceneLoader.Transition.Iris;
+        SceneLoader.properties.icon = SceneLoader.Icon.Hourglass;
+    }
+
+    private static IEnumerator LoadLastLevelAfterTransition() {
+        while (SceneLoader.CurrentlyLoading) {
+            yield return null;
+        }
+        quickRestartPending = false;
+        LoadLastLevel();
+    }
+
+    private static void LoadLastLevel() {
+        SceneLoader.EndTransitionDelay = 0.6f;
+        SceneLoader.LoadLevel(SceneLoader.CurrentLevel, SceneLoader.Transition.Iris,
+            SceneLoader.Icon.Hourglass);
     }
 
     private static void AddCurrency() {

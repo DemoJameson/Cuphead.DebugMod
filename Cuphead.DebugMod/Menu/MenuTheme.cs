@@ -51,6 +51,7 @@ internal static class MenuTheme {
     public static readonly float WindowHeightFraction = 0.92f;
     public static readonly float ReferenceHeight = 1080f;
     public static readonly float HeaderHeight = 60f;
+    public static readonly float DifficultyTabsHeight = 58f;
     public static readonly float FooterHeight = 40f;
     public static readonly float SidebarWidth = 220f;
     public static readonly float RowHeight = 46f;
@@ -59,6 +60,7 @@ internal static class MenuTheme {
     public static readonly float ControlSize = 34f;
     public static readonly float CheckSize = 28f;   // checkbox squares
     public static readonly float SliderWidth = 640f;   // float value sliders
+    public static readonly float LoadBossButtonWidth = 160f;
     public static readonly float BadgeSize = 26f;   // square type badge on spot cards
     public static readonly float RadioSeparatorWidth = 28f;   // gap between multi-column radio label columns (the "/" column)
 

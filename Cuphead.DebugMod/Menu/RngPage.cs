@@ -18,9 +18,11 @@ internal sealed class RngPage {
     private const float Gap = RngCardUi.Gap;
 
     private readonly RectTransform content;
+    private readonly RectTransform tabs;
     private readonly Text profileLabel;
     private readonly Text footerStatus;
     private readonly Button copyButton;
+    private readonly Action<string, Level.Mode> loadStage;
     private CanvasGroup canvasGroup;
 
     private Level.Mode tab = Level.Mode.Normal;
@@ -38,11 +40,14 @@ internal sealed class RngPage {
     private readonly Dictionary<string, bool> lockStates = new Dictionary<string, bool>(StringComparer.Ordinal);
     private readonly HashSet<string> expandedForms = new HashSet<string>(StringComparer.Ordinal);
 
-    public RngPage(RectTransform content, Text profileLabel, Text footerStatus, Button copyButton) {
+    public RngPage(RectTransform content, RectTransform tabs, Text profileLabel, Text footerStatus,
+        Button copyButton, Action<string, Level.Mode> loadStage) {
         this.content = content;
+        this.tabs = tabs;
         this.profileLabel = profileLabel;
         this.footerStatus = footerStatus;
         this.copyButton = copyButton;
+        this.loadStage = loadStage;
 
         canvasGroup = content.GetComponent<CanvasGroup>();
         if (canvasGroup == null) {
@@ -52,6 +57,7 @@ internal sealed class RngPage {
 
     public void Refresh() {
         UpdateProfileHeader();
+        RebuildTabs();
         RebuildContent();
     }
 
@@ -215,7 +221,6 @@ internal sealed class RngPage {
         }
 
         float y = 0f;
-        y = AddTabs(y);
 
         // one stage per page: the stage band doubles as the page header and hosts the
         // stage's Forms strip in advanced mode
@@ -320,15 +325,31 @@ internal sealed class RngPage {
         return y + 32f + 2f;
     }
 
-    private float AddTabs(float y) {
-        GameObject row = Ui.Row(content, "Tabs", MenuTheme.WindowBg, y, 52f);
-        Ui.RowLabel(row, "Difficulty", MenuTheme.FontSizeLabel, MenuTheme.TextDim, MenuTheme.Padding, 330f);
+    private void RebuildTabs() {
+        for (int i = tabs.childCount - 1; i >= 0; i--) {
+            UnityEngine.Object.DestroyImmediate(tabs.GetChild(i).gameObject);
+        }
+
+        GameObject row = Ui.Row(tabs, "Tabs", MenuTheme.WindowBg, 0f, MenuTheme.DifficultyTabsHeight - Gap);
 
         float right = MenuTheme.Padding;
         AddTabButton(row, "Expert", Level.Mode.Hard, ref right);
         AddTabButton(row, "Regular", Level.Mode.Normal, ref right);
         AddTabButton(row, "Simple", Level.Mode.Easy, ref right);
-        return y + 52f + Gap;
+        AddLoadBossButton(row, ref right);
+        Ui.RowLabel(row, "Difficulty", MenuTheme.FontSizeLabel, MenuTheme.TextDim,
+            MenuTheme.Padding, right + MenuTheme.Padding);
+    }
+
+    private void AddLoadBossButton(GameObject row, ref float right) {
+        GameObject buttonGo = Ui.TextButton(row.transform, "LoadStage", "Load Stage",
+            MenuTheme.LoadBossButtonWidth, 36f, () => loadStage(SelectedStage, tab), MenuTheme.FontSizeButton);
+        RectTransform rt = Ui.Rect(buttonGo);
+        rt.anchorMin = new Vector2(1f, 0.5f);
+        rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(1f, 0.5f);
+        rt.anchoredPosition = new Vector2(-right, 0f);
+        right += MenuTheme.LoadBossButtonWidth + 14f;
     }
 
     private void AddTabButton(GameObject row, string label, Level.Mode mode, ref float right) {
