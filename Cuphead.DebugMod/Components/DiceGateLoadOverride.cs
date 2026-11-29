@@ -49,6 +49,7 @@ public class DiceGateLoadOverride : PluginComponent {
         if (options == null || mapOverridden || PlayerData.Data == null || __instance == null) {
             return;
         }
+        SceneLoader.EndTransitionDelay = 0.6f;
         DialogueInteractionPoint point = Traverse.Create(__instance)
             .Field("dialogueInteractionPoint").GetValue<DialogueInteractionPoint>();
         defaultAnimationTrigger = point != null ? point.animationTriggerOnEnd : null;
