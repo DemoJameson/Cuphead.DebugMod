@@ -47,7 +47,6 @@ internal sealed class GlobalSettingsPage {
             LobberCritSettings.Random, lastLobberChoice, value => lastLobberChoice = value, "Random?");
         y = AddSlider(y, "DamageMultiplier", DamageMultiplier, "Damage Multiplier", 0f, 10000f, 1f);
         y = AddToggle(y, "AllowRecollectCoins", AllowRecollectCoins, "Allow Recollect Coins");
-        y = AddToggle(y, "SkipToLastSafeSpace", SkipToLastSafeSpace, "Skip To Last Safe Space");
         y = AddToggle(y, "LoopLastScene", LoopLastScene, "Loop Last Scene");
 
         y = AddSection(y, "Fast Forward");

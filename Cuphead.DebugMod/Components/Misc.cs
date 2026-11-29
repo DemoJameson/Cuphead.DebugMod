@@ -394,14 +394,6 @@ public class Misc : PluginComponent {
         }
     }
 
-    [HarmonyPatch(typeof(DicePalaceMainLevelGameManager), nameof(DicePalaceMainLevelGameManager.LevelInit))]
-    [HarmonyPrefix]
-    public static void KindDiceCheckForSafeSpaceSkip(ref DicePalaceMainLevelGameManager __instance) {
-        if (Settings.SkipToLastSafeSpace.Value) {
-            DicePalaceMainLevelGameInfo.PLAYER_SPACES_MOVED = 12;
-        }
-    }
-
     [HarmonyPatch(typeof(WinScreenTicker), nameof(WinScreenTicker.stars_tally_up_cr), MethodType.Enumerator)]
     [HarmonyILManipulator]
     public static void OnStarSkipInput(ILContext il) {

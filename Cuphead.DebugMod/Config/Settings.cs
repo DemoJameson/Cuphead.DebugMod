@@ -70,8 +70,6 @@ public class Settings : PluginComponent {
 
     public static ConfigEntry<bool> LoopLastScene;
 
-    public static ConfigEntry<bool> SkipToLastSafeSpace;
-
     public static ConfigEntry<bool> ShowUnusedLevels;
 
     public static ConfigEntry<KeyboardShortcut> RngMenu;
@@ -146,8 +144,6 @@ public class Settings : PluginComponent {
 
         ConfigEntry<bool> legacyLoopScoreboard = config.Bind("Scoreboard", "Loop Scoreboard", false, --order, browsable: false);
         LoopLastScene = config.Bind("General", "Loop Last Scene", legacyLoopScoreboard.Value, --order, browsable: false);
-
-        SkipToLastSafeSpace = config.Bind("King Dice", "Skip To Last Safe Space", false, --order, browsable: false);
 
         ShowUnusedLevels = config.Bind("Misc", "Show Unused Levels / Items", false, --order, browsable: false);
 
