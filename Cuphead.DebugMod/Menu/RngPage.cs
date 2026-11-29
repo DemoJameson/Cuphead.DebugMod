@@ -27,6 +27,7 @@ internal sealed class RngPage {
 
     private Level.Mode tab = Level.Mode.Normal;
     private string selectedStage;
+    private bool showingGlobals;
     private readonly HashSet<string> expanded = new HashSet<string>();
 
     /// <summary>The build-time width of the spot rows (window minus sidebar), kept current
@@ -71,12 +72,24 @@ internal sealed class RngPage {
         }
     }
 
+    public bool ShowingGlobals => showingGlobals;
+
     /// <summary>Switches the page to another stage. Returns false when it was already shown.</summary>
     public bool SelectStage(string stageId) {
-        if (SelectedStage == stageId) {
+        if (!showingGlobals && SelectedStage == stageId) {
             return false;
         }
+        showingGlobals = false;
         selectedStage = stageId;
+        Refresh();
+        return true;
+    }
+
+    public bool SelectGlobals() {
+        if (showingGlobals) {
+            return false;
+        }
+        showingGlobals = true;
         Refresh();
         return true;
     }
@@ -117,6 +130,15 @@ internal sealed class RngPage {
     }
 
     private void UpdateProfileHeader() {
+        if (showingGlobals) {
+            profileLabel.text = "Globals";
+            copyButton.gameObject.SetActive(false);
+            footerStatus.text = "Global settings - changes save automatically";
+            canvasGroup.interactable = true;
+            canvasGroup.alpha = 1f;
+            return;
+        }
+
         RngProfile active = RngProfiles.Active;
         profileLabel.text = active != null ? active.Name : "?";
 
@@ -221,6 +243,19 @@ internal sealed class RngPage {
         }
 
         float y = 0f;
+        if (showingGlobals) {
+            GlobalSettingsPage globals = new GlobalSettingsPage(content, ContentWidth, on => {
+                RngState.ResetSession();
+                if (!on) {
+                    CollapseForms("");
+                }
+                Refresh();
+            });
+            y = globals.Build();
+            content.sizeDelta = new Vector2(0f, y + 12f);
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(scrollY, 0f, Mathf.Max(0f, content.sizeDelta.y)));
+            return;
+        }
 
         // one stage per page: the stage band doubles as the page header and hosts the
         // stage's Forms strip in advanced mode
@@ -331,6 +366,11 @@ internal sealed class RngPage {
         }
 
         GameObject row = Ui.Row(tabs, "Tabs", MenuTheme.WindowBg, 0f, MenuTheme.DifficultyTabsHeight - Gap);
+        if (showingGlobals) {
+            Ui.RowLabel(row, "Globals", MenuTheme.FontSizeLabel, MenuTheme.Text,
+                MenuTheme.Padding, MenuTheme.Padding);
+            return;
+        }
 
         float right = MenuTheme.Padding;
         AddTabButton(row, "Expert", Level.Mode.Hard, ref right);

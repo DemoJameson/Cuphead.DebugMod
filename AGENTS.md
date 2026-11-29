@@ -71,6 +71,11 @@ DLC stages and types do not exist before 1.3. Wrap DLC catalog entries, selector
 - [`Menu/RngPage.cs`](Cuphead.DebugMod/Menu/RngPage.cs)
   - Page rendering and `BuildSpotEditor(...)` dispatch
   - Card implementations for pattern, float, compound, indexed, sequence, and forms editors
+  - Globals page mode, including read-only-profile independence and the static Globals title bar
+- [`Menu/GlobalSettingsPage.cs`](Cuphead.DebugMod/Menu/GlobalSettingsPage.cs)
+  - Static non-collapsible global setting rows
+  - Existing `ConfigEntry` persistence, hidden from ConfigurationManager with `Browsable = false`
+  - `Random?`/`Default?` checkbox+cycler rows and bounded float sliders
 - [`Menu/RngCardUi.cs`](Cuphead.DebugMod/Menu/RngCardUi.cs)
   - Shared card headers, badges, hints, radio lists, column measurement, and expandable block headers
 - [`Menu/SequenceUi.cs`](Cuphead.DebugMod/Menu/SequenceUi.cs)
@@ -84,7 +89,7 @@ DLC stages and types do not exist before 1.3. Wrap DLC catalog entries, selector
 
 Layout is intentionally manual rather than based on Unity LayoutGroups so it behaves consistently on Unity 5.6 and 2017.4.
 
-The sidebar uses manual wheel/drag scrolling because Rewired's input module does not reliably deliver `ScrollRect` wheel events.
+The sidebar uses manual wheel/drag scrolling because Rewired's input module does not reliably deliver `ScrollRect` wheel events. Its fixed Globals button sits above the RNG header; boss tabs remain in the scrolling viewport.
 
 ## Choosing the correct RNG control
 

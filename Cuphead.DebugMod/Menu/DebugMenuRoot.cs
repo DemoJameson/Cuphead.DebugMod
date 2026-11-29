@@ -20,8 +20,13 @@ public class DebugMenuRoot : PluginComponent {
     private RectTransform windowRect;
     private Rect lastPaintedRect;
     private RngPage page;
+    private Text titleLabel;
     private Text profileLabel;
     private Text footerStatus;
+    private Text footerHint;
+    private GameObject profilePrev;
+    private GameObject profileNext;
+    private GameObject profileGo;
     private Button copyToCustomButton;
     private bool open;
     private bool prevCursorVisible;
@@ -68,6 +73,7 @@ public class DebugMenuRoot : PluginComponent {
 #endif
     };
     private readonly List<BossTab> bossTabs = new List<BossTab>();
+    private BossTab globalsTab;
     private RectTransform sidebarViewportRect;
     private RectTransform sidebarListRect;
     private RectTransform sidebarTrackRect;
@@ -266,9 +272,10 @@ public class DebugMenuRoot : PluginComponent {
         titleRect.pivot = new Vector2(0f, 0.5f);
         titleRect.offsetMin = new Vector2(MenuTheme.Padding, 0f);
         titleRect.offsetMax = new Vector2(-530f, 0f);
-        Ui.Label(title, "Cuphead DebugMod - RNG", MenuTheme.FontSizeTitle, MenuTheme.Accent, TextAnchor.MiddleLeft);
+        titleLabel = Ui.Label(title, "Cuphead DebugMod - RNG", MenuTheme.FontSizeTitle, MenuTheme.Accent, TextAnchor.MiddleLeft);
 
         GameObject prev = Ui.Create("ProfilePrev", header.transform);
+        profilePrev = prev;
         RectTransform prevRect = Ui.Rect(prev);
         prevRect.anchorMin = new Vector2(1f, 0.5f);
         prevRect.anchorMax = new Vector2(1f, 0.5f);
@@ -279,6 +286,7 @@ public class DebugMenuRoot : PluginComponent {
         BuildHeaderArrow(prev.transform, UiIcons.TriangleLeft);
 
         GameObject next = Ui.Create("ProfileNext", header.transform);
+        profileNext = next;
         RectTransform nextRect = Ui.Rect(next);
         nextRect.anchorMin = new Vector2(1f, 0.5f);
         nextRect.anchorMax = new Vector2(1f, 0.5f);
@@ -289,6 +297,7 @@ public class DebugMenuRoot : PluginComponent {
         BuildHeaderArrow(next.transform, UiIcons.TriangleRight);
 
         GameObject profileGo = Ui.Create("ProfileLabel", header.transform);
+        this.profileGo = profileGo;
         RectTransform profileRect = Ui.Rect(profileGo);
         profileRect.anchorMin = new Vector2(1f, 0.5f);
         profileRect.anchorMax = new Vector2(1f, 0.5f);
@@ -345,8 +354,10 @@ public class DebugMenuRoot : PluginComponent {
         sidebarRect.offsetMax = new Vector2(MenuTheme.SidebarWidth, -MenuTheme.HeaderHeight);
         Ui.Panel(sidebar, MenuTheme.SidebarBg);
 
+        BuildGlobalsButton(sidebar);
+        float rngHeaderY = MenuTheme.RowHeight + 8f;
         GameObject sectionTitle = Ui.Create("SectionTitle", sidebar.transform);
-        Ui.Band(sectionTitle, 0f, 38f);
+        Ui.Band(sectionTitle, rngHeaderY, 38f);
         Ui.Panel(sectionTitle, MenuTheme.SectionBg);
         GameObject sectionLabel = Ui.Create("Label", sectionTitle.transform);
         Ui.Stretch(sectionLabel);
@@ -361,7 +372,7 @@ public class DebugMenuRoot : PluginComponent {
         sidebarViewportRect.anchorMin = new Vector2(0f, 0f);
         sidebarViewportRect.anchorMax = new Vector2(1f, 1f);
         sidebarViewportRect.offsetMin = new Vector2(0f, 0f);
-        sidebarViewportRect.offsetMax = new Vector2(-12f, -38f);
+        sidebarViewportRect.offsetMax = new Vector2(-12f, -(rngHeaderY + 38f));
         viewport.AddComponent<RectMask2D>();
 
         GameObject list = Ui.Create("SidebarList", viewport.transform);
@@ -401,50 +412,7 @@ public class DebugMenuRoot : PluginComponent {
             y += 50f;
         }
 
-        GameObject globalTitle = Ui.Create("GlobalTitle", list.transform);
-        Ui.Band(globalTitle, y + 4f, 38f);
-        Ui.Panel(globalTitle, MenuTheme.SectionBg);
-        GameObject globalTitleLabel = Ui.Create("Label", globalTitle.transform);
-        Ui.Stretch(globalTitleLabel);
-        Ui.Label(globalTitleLabel, "Global", MenuTheme.FontSizeLabel, MenuTheme.Text, TextAnchor.MiddleLeft);
-        RectTransform globalTitleRect = Ui.Rect(globalTitleLabel);
-        globalTitleRect.offsetMin = new Vector2(MenuTheme.Padding, 0f);
-
-        GameObject formsRow = Ui.Create("PatternFormsRow", list.transform);
-        RectTransform formsRowRect = Ui.Rect(formsRow);
-        formsRowRect.anchorMin = new Vector2(0f, 1f);
-        formsRowRect.anchorMax = new Vector2(1f, 1f);
-        formsRowRect.pivot = new Vector2(0f, 1f);
-        formsRowRect.anchoredPosition = new Vector2(0f, -(y + 46f));
-        formsRowRect.sizeDelta = new Vector2(0f, 46f);
-        Ui.Panel(formsRow, MenuTheme.SidebarBg);
-        UiCheck formsCheck = UiCheck.Create(formsRow.transform, "PatternForms", MenuTheme.CheckSize, Settings.EnablePatternForms.Value, on => {
-            Settings.EnablePatternForms.Value = on;
-            RngState.ResetSession();
-            if (page != null) {
-                if (!on) {
-                    // collapsing on the global switch keeps stale expansions from resurfacing
-                    page.CollapseForms("");
-                }
-                page.Refresh();
-            }
-        });
-        RectTransform formsCheckRect = Ui.Rect(formsCheck.Root);
-        formsCheckRect.anchorMin = new Vector2(0f, 0.5f);
-        formsCheckRect.anchorMax = new Vector2(0f, 0.5f);
-        formsCheckRect.pivot = new Vector2(0f, 0.5f);
-        formsCheckRect.anchoredPosition = new Vector2(MenuTheme.Padding, 0f);
-        GameObject formsLabel = Ui.Create("Label", formsRow.transform);
-        RectTransform formsLabelRect = Ui.Rect(formsLabel);
-        formsLabelRect.anchorMin = new Vector2(0f, 0.5f);
-        formsLabelRect.anchorMax = new Vector2(1f, 0.5f);
-        formsLabelRect.pivot = new Vector2(0f, 0.5f);
-        formsLabelRect.offsetMin = new Vector2(MenuTheme.Padding + 28f, 0f);
-        formsLabelRect.offsetMax = new Vector2(-MenuTheme.Padding, 0f);
-        Ui.Label(formsLabel, "Pattern forms", MenuTheme.FontSizeSmall, MenuTheme.Text, TextAnchor.MiddleLeft);
-
-        // the content ends right below the forms row, with a little padding
-        float contentHeight = y + 46f + 46f + 8f;
+        float contentHeight = y + 8f;
         sidebarListRect.sizeDelta = new Vector2(0f, contentHeight);
 
         // the scrollbar track hugs the sidebar's right edge, over the viewport
@@ -453,8 +421,9 @@ public class DebugMenuRoot : PluginComponent {
         sidebarTrackRect.anchorMin = new Vector2(1f, 0f);
         sidebarTrackRect.anchorMax = new Vector2(1f, 1f);
         sidebarTrackRect.pivot = new Vector2(1f, 0.5f);
-        sidebarTrackRect.anchoredPosition = new Vector2(0f, -19f);
+        sidebarTrackRect.anchoredPosition = Vector2.zero;
         sidebarTrackRect.sizeDelta = new Vector2(10f, 0f);
+        sidebarTrackRect.offsetMax = new Vector2(0f, -(rngHeaderY + 38f));
         Ui.Panel(track, MenuTheme.WindowBg);
 
         GameObject thumb = Ui.Create("Thumb", track.transform);
@@ -540,6 +509,32 @@ public class DebugMenuRoot : PluginComponent {
         return area.Contains(local);
     }
 
+    private void BuildGlobalsButton(GameObject sidebar) {
+        globalsTab = new BossTab();
+        globalsTab.StageId = null;
+
+        GameObject row = Ui.Create("Globals", sidebar.transform);
+        RectTransform rowRect = Ui.Rect(row);
+        rowRect.anchorMin = new Vector2(0f, 1f);
+        rowRect.anchorMax = new Vector2(1f, 1f);
+        rowRect.pivot = new Vector2(0f, 1f);
+        rowRect.anchoredPosition = new Vector2(0f, -4f);
+        rowRect.sizeDelta = new Vector2(0f, MenuTheme.RowHeight);
+        Ui.MakeButton(row, SelectGlobals, MenuTheme.GlobalsButtonBg);
+
+        GameObject highlightGo = Ui.Create("Highlight", row.transform);
+        Ui.Stretch(highlightGo);
+        globalsTab.Highlight = Ui.Panel(highlightGo, MenuTheme.GlobalsButtonSelectedBg);
+        RectTransform highlightRect = globalsTab.Highlight.rectTransform;
+        highlightRect.offsetMin = new Vector2(3f, 3f);
+        highlightRect.offsetMax = new Vector2(-3f, -3f);
+
+        GameObject labelGo = Ui.Create("Label", row.transform);
+        Ui.Stretch(labelGo);
+        globalsTab.Label = Ui.Label(labelGo, "Globals", MenuTheme.FontSizeLabel,
+            MenuTheme.Text, TextAnchor.MiddleCenter);
+    }
+
     private void BuildBossTab(GameObject sidebar, string stageId, string label, float y) {
         BossTab tab = new BossTab();
         tab.StageId = stageId;
@@ -580,6 +575,12 @@ public class DebugMenuRoot : PluginComponent {
         }
     }
 
+    private void SelectGlobals() {
+        if (page != null && page.SelectGlobals()) {
+            HighlightStage();
+        }
+    }
+
     private void LoadStage(string stageId, Level.Mode mode) {
         Levels level;
         if (!StageLevels.TryGetValue(stageId, out level)) {
@@ -594,17 +595,29 @@ public class DebugMenuRoot : PluginComponent {
         if (page == null) {
             return;
         }
+        bool globals = page.ShowingGlobals;
+        SetProfileControlsVisible(!globals);
+        titleLabel.text = globals ? "Cuphead DebugMod - Globals" : "Cuphead DebugMod - RNG";
+        footerHint.text = globals
+            ? "F7 close - global settings save automatically to the BepInEx config"
+            : "F7 close - edits save to BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg";
+
+        if (globalsTab != null) {
+            globalsTab.Highlight.enabled = globals;
+            globalsTab.Label.color = globals ? MenuTheme.WindowBg : MenuTheme.Text;
+        }
+
         string selected = page.SelectedStage;
         BossTab selectedTab = null;
         foreach (BossTab tab in bossTabs) {
-            bool active = tab.StageId == selected;
+            bool active = !globals && tab.StageId == selected;
             tab.Highlight.enabled = active;
             tab.Label.color = active ? MenuTheme.WindowBg : MenuTheme.Text;
             if (active) {
                 selectedTab = tab;
             }
         }
-        if (selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
+        if (!globals && selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
             float viewportHeight = sidebarViewportRect.rect.height;
             float maxScroll = Mathf.Max(0f, sidebarListRect.rect.height - viewportHeight);
             float rowBottom = selectedTab.Y + 46f;
@@ -615,6 +628,18 @@ public class DebugMenuRoot : PluginComponent {
             }
             sidebarScrollY = Mathf.Clamp(sidebarScrollY, 0f, maxScroll);
             ApplySidebarScroll();
+        }
+    }
+
+    private void SetProfileControlsVisible(bool visible) {
+        if (profilePrev != null) {
+            profilePrev.SetActive(visible);
+        }
+        if (profileNext != null) {
+            profileNext.SetActive(visible);
+        }
+        if (profileGo != null) {
+            profileGo.SetActive(visible);
         }
     }
 
@@ -635,7 +660,7 @@ public class DebugMenuRoot : PluginComponent {
         hintRect.pivot = new Vector2(0f, 0.5f);
         hintRect.offsetMin = new Vector2(MenuTheme.Padding, 0f);
         hintRect.offsetMax = new Vector2(-340f, 0f);
-        Ui.Label(hint, "F7 close - edits save to BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg", MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleLeft);
+        footerHint = Ui.Label(hint, "F7 close - edits save to BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg", MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleLeft);
 
         GameObject status = Ui.Create("Status", footer.transform);
         RectTransform statusRect = Ui.Rect(status);

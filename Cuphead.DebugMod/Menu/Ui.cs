@@ -128,6 +128,16 @@ internal static class Ui {
         rt.offsetMax = new Vector2(-rightReserve, 0f);
         return Label(go, text, size, color, TextAnchor.MiddleLeft);
     }
+
+    /// <summary>A static checkbox and its label, used by non-collapsible settings rows.</summary>
+    public static UiCheck AddCheckboxRow(GameObject row, string name, string label, bool value,
+        Action<bool> onChanged, float? rightReserve = null) {
+        UiCheck check = UiCheck.Create(row.transform, name, MenuTheme.CheckSize, value, onChanged);
+        Ui.PlaceLeft(check.Root, 12f);
+        Ui.RowLabel(row, label, MenuTheme.FontSizeLabel, MenuTheme.Text,
+            MenuTheme.Padding + MenuTheme.CheckSize + 10f, rightReserve ?? MenuTheme.Padding);
+        return check;
+    }
 }
 
 /// <summary>A simple checkbox (accent-filled square when on).</summary>
@@ -265,6 +275,18 @@ internal sealed class UiCycle {
     public void SetText(string text) {
         if (valueLabel != null) {
             valueLabel.text = text;
+        }
+    }
+
+    public void SetInteractable(bool interactable) {
+        if (prevButton != null) {
+            prevButton.interactable = interactable;
+        }
+        if (nextButton != null) {
+            nextButton.interactable = interactable;
+        }
+        if (valueLabel != null) {
+            valueLabel.color = interactable ? MenuTheme.Text : MenuTheme.TextDim;
         }
     }
 }
