@@ -32,59 +32,7 @@ public class DebugMenuRoot : PluginComponent {
     private bool prevCursorVisible;
     private CursorLockMode prevCursorLock;
     private RewiredStandaloneInputModule rewiredModule;
-    private static readonly string[] BossOrder = {
-        "Veggies", "Frogs", "Slime", "FlyingBlimp", "Flower", "ForestFollies", "Baroness",
-        "FlyingBird", "FlyingGenie", "Clown", "Dragon", "FunfairFever", "Bee", "Robot",
-        "SallyStagePlay", "Mouse", "Pirate", "FlyingMermaid", "Train",
-        RngSpots.DiceMainPage, RngSpots.DiceBoozePage, RngSpots.DiceChipsPage,
-        RngSpots.DiceCigarPage, RngSpots.DiceDominoPage, RngSpots.DiceRabbitPage,
-        RngSpots.DiceHorsePage, RngSpots.DiceRoulettePage, RngSpots.DiceEightBallPage,
-        RngSpots.DiceMemoryPage, "Devil"
-#if v1_3
-        , "OldMan", "SnowCult", "Airplane", "FlyingCowboy", "RumRunners", "Saltbaker"
-#endif
-    };
-    private static readonly Dictionary<string, Levels> StageLevels = new Dictionary<string, Levels>(StringComparer.Ordinal) {
-        { "Devil", Levels.Devil },
-        { "Frogs", Levels.Frogs },
-        { "Slime", Levels.Slime },
-        { "Veggies", Levels.Veggies },
-        { "FlyingBlimp", Levels.FlyingBlimp },
-        { "ForestFollies", Levels.Platforming_Level_1_1 },
-        { "Flower", Levels.Flower },
-        { "Baroness", Levels.Baroness },
-        { "FunfairFever", Levels.Platforming_Level_2_1 },
-        { "FlyingBird", Levels.FlyingBird },
-        { "FlyingGenie", Levels.FlyingGenie },
-        { "Clown", Levels.Clown },
-        { "Dragon", Levels.Dragon },
-        { "Bee", Levels.Bee },
-        { "Robot", Levels.Robot },
-        { "SallyStagePlay", Levels.SallyStagePlay },
-        { "Mouse", Levels.Mouse },
-        { "Pirate", Levels.Pirate },
-        { "FlyingMermaid", Levels.FlyingMermaid },
-        { "Train", Levels.Train },
-        { RngSpots.DiceMainPage, Levels.DicePalaceMain },
-        { RngSpots.DiceBoozePage, Levels.DicePalaceBooze },
-        { RngSpots.DiceChipsPage, Levels.DicePalaceChips },
-        { RngSpots.DiceCigarPage, Levels.DicePalaceCigar },
-        { RngSpots.DiceDominoPage, Levels.DicePalaceDomino },
-        { RngSpots.DiceRabbitPage, Levels.DicePalaceRabbit },
-        { RngSpots.DiceHorsePage, Levels.DicePalaceFlyingHorse },
-        { RngSpots.DiceRoulettePage, Levels.DicePalaceRoulette },
-        { RngSpots.DiceEightBallPage, Levels.DicePalaceEightBall },
-        { RngSpots.DiceMemoryPage, Levels.DicePalaceFlyingMemory }
-#if v1_3
-        ,
-        { "OldMan", Levels.OldMan },
-        { "FlyingCowboy", Levels.FlyingCowboy },
-        { "SnowCult", Levels.SnowCult },
-        { "Airplane", Levels.Airplane },
-        { "RumRunners", Levels.RumRunners },
-        { "Saltbaker", Levels.Saltbaker }
-#endif
-    };
+    private readonly HashSet<string> collapsedStageGroups = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<BossTab> bossTabs = new List<BossTab>();
     private BossTab globalsTab;
     private RectTransform sidebarViewportRect;
@@ -397,36 +345,7 @@ public class DebugMenuRoot : PluginComponent {
         sidebarListRect.offsetMin = new Vector2(0f, 0f);
         sidebarListRect.offsetMax = new Vector2(0f, 0f);
 
-        // One selectable row per migrated stage, straight below the Stages header. Keep the
-        // catalog order untouched; only the sidebar uses this explicit presentation order.
-        bossTabs.Clear();
-        List<string> stages = new List<string>();
-        HashSet<string> remaining = new HashSet<string>(StringComparer.Ordinal);
-        foreach (RngSpot spot in RngSpots.All) {
-            string stageId = RngSpots.PageOf(spot.Id);
-            if (remaining.Add(stageId)) {
-                stages.Add(stageId);
-            }
-        }
-        List<string> orderedStages = new List<string>(stages.Count + BossOrder.Length);
-        foreach (string stageId in BossOrder) {
-            orderedStages.Add(stageId);
-            remaining.Remove(stageId);
-        }
-        foreach (string stageId in stages) {
-            if (remaining.Contains(stageId)) {
-                orderedStages.Add(stageId);
-            }
-        }
-
-        float y = 4f;
-        foreach (string stageId in orderedStages) {
-            BuildBossTab(list, stageId, RngSpots.StageLabel(stageId), y);
-            y += 50f;
-        }
-
-        float contentHeight = y + 8f;
-        sidebarListRect.sizeDelta = new Vector2(0f, contentHeight);
+        RebuildSidebarStages(list);
 
         // the scrollbar track hugs the sidebar's right edge, over the viewport
         GameObject track = Ui.Create("SidebarScrollTrack", sidebar.transform);
@@ -448,6 +367,61 @@ public class DebugMenuRoot : PluginComponent {
         sidebarThumbRect.sizeDelta = new Vector2(8f, 60f);
         Ui.Panel(thumb, MenuTheme.ButtonBg);
         ApplySidebarScroll();
+    }
+
+    private void RebuildSidebarStages(GameObject list) {
+        for (int i = list.transform.childCount - 1; i >= 0; i--) {
+            UnityEngine.Object.DestroyImmediate(list.transform.GetChild(i).gameObject);
+        }
+        bossTabs.Clear();
+
+        float y = 4f;
+        foreach (StageGroup group in StageCatalog.Groups) {
+            bool expanded = !collapsedStageGroups.Contains(group.Label);
+            BuildStageGroupHeader(list, group, y, expanded);
+            y += 42f;
+            if (!expanded) {
+                continue;
+            }
+            foreach (StageDefinition stage in group.Stages) {
+                BuildBossTab(list, stage.Id, stage.Label, y);
+                y += 50f;
+            }
+        }
+
+        sidebarListRect.sizeDelta = new Vector2(0f, y + 8f);
+        float maxScroll = Mathf.Max(0f, sidebarListRect.rect.height - sidebarViewportRect.rect.height);
+        sidebarScrollY = Mathf.Clamp(sidebarScrollY, 0f, maxScroll);
+        ApplySidebarScroll();
+        HighlightStage(scrollIntoView: false);
+    }
+
+    private void BuildStageGroupHeader(GameObject list, StageGroup group, float y, bool expanded) {
+        GameObject row = Ui.Row(list.transform, "Group_" + group.Label, MenuTheme.SectionBg, y, 38f);
+        Ui.MakeButton(row, () => ToggleStageGroup(group.Label), MenuTheme.SectionBg);
+
+        GameObject iconGo = Ui.Create("Expand", row.transform);
+        Ui.PlaceLeft(iconGo, 8f);
+        RectTransform iconRect = Ui.Rect(iconGo);
+        iconRect.sizeDelta = new Vector2(12f, 12f);
+        Image icon = iconGo.AddComponent<Image>();
+        icon.sprite = expanded ? UiIcons.TriangleDown : UiIcons.TriangleRight;
+        icon.color = MenuTheme.Text;
+        icon.raycastTarget = false;
+
+        GameObject labelGo = Ui.Create("Label", row.transform);
+        Ui.Stretch(labelGo);
+        Ui.Label(labelGo, group.Label, MenuTheme.FontSizeButton, MenuTheme.Text, TextAnchor.MiddleLeft);
+        RectTransform labelRect = Ui.Rect(labelGo);
+        labelRect.offsetMin = new Vector2(28f, 0f);
+        labelRect.offsetMax = new Vector2(-8f, 0f);
+    }
+
+    private void ToggleStageGroup(string groupLabel) {
+        if (!collapsedStageGroups.Add(groupLabel)) {
+            collapsedStageGroups.Remove(groupLabel);
+        }
+        RebuildSidebarStages(sidebarListRect.gameObject);
     }
 
     /// <summary>Scroll state for the sidebar stage list: the wheel moves it when the
@@ -574,7 +548,7 @@ public class DebugMenuRoot : PluginComponent {
         Ui.Stretch(labelGo);
         tab.Label = Ui.Label(labelGo, label, MenuTheme.FontSizeLabel, MenuTheme.Text, TextAnchor.MiddleLeft);
         RectTransform labelRect = Ui.Rect(labelGo);
-        labelRect.offsetMin = new Vector2(MenuTheme.Padding, 0f);
+        labelRect.offsetMin = new Vector2(MenuTheme.Padding + 12f, 0f);
 
         string captured = stageId;
         Ui.MakeButton(row, () => SelectStage(captured), MenuTheme.ButtonBg);
@@ -594,34 +568,70 @@ public class DebugMenuRoot : PluginComponent {
         }
     }
 
-    private void LoadStage(string stageId, Level.Mode mode, DicePalaceLoadOptions options) {
-        Levels level;
-        if (!StageLevels.TryGetValue(stageId, out level)) {
+    private void LoadStage(string stageId, Level.Mode mode, StageLoadOptions options) {
+        StageDefinition stage;
+        if (!StageCatalog.TryGet(stageId, out stage)) {
             return;
         }
-        bool dicePalace = RngSpots.StageOfPage(stageId) == "DicePalace";
-        bool sameScene = Level.Current != null && Level.Current.CurrentLevel == level;
-        if (dicePalace) {
+        Level.Mode loadMode = stage.FixedMode ?? mode;
+        bool sameScene = stage.GameLevel.HasValue && Level.Current != null &&
+            Level.Current.CurrentLevel == stage.GameLevel.Value;
+        if (stage.DicePalace) {
             if (sameScene) {
                 DicePalaceLoadOptions.ClearLoadedStats();
                 if (stageId == RngSpots.DiceMainPage) {
                     DicePalaceMainLevelGameInfo.CleanUpRetry();
                 }
             }
-            options.Apply(stageId == RngSpots.DiceMainPage);
+            if (options != null && options.DicePalace != null) {
+                options.DicePalace.Apply(stageId == RngSpots.DiceMainPage);
+            }
         } else {
             DicePalaceLoadOptions.ClearLast();
         }
-        Level.SetCurrentMode(mode);
-        Close();
-        if (dicePalace && sameScene) {
-            DicePalaceLoadOptions.LoadWithRetryTiming(level);
+
+        if (stage.GameLevel.HasValue) {
+            Level.SetCurrentMode(loadMode);
+        }
+        if (stage.GameLevel == Levels.Mausoleum) {
+            MausoleumLoadOverride.Request(loadMode);
         } else {
-            SceneLoader.LoadLevel(level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass);
+            MausoleumLoadOverride.Clear();
+        }
+        if (stage.OptionsKind == StageOptionsKind.DiceGate && options != null) {
+            DiceGateLoadOverride.Request(options.DiceGate);
+        } else {
+            DiceGateLoadOverride.Clear();
+        }
+        if (stage.OptionsKind == StageOptionsKind.Scoreboard && options != null) {
+            WinScreenLoadOverride.Request(options.Scoreboard, loadMode);
+        } else {
+            WinScreenLoadOverride.Clear();
+        }
+
+        Close();
+        if (stage.DicePalace && sameScene && stage.GameLevel.HasValue) {
+            DicePalaceLoadOptions.LoadWithRetryTiming(stage.GameLevel.Value);
+            return;
+        }
+
+        Scenes scene;
+        if (stage.GameLevel.HasValue) {
+            SceneLoader.SetCurrentLevel(stage.GameLevel.Value);
+            scene = EnumUtils.Parse<Scenes>(LevelProperties.GetLevelScene(stage.GameLevel.Value));
+        } else {
+            scene = stage.Scene.Value;
+        }
+        if (stage.OptionsKind == StageOptionsKind.Scoreboard) {
+            SceneLoader.LoadScene(scene, SceneLoader.Transition.Fade, SceneLoader.Transition.Fade,
+                SceneLoader.Icon.None);
+        } else {
+            SceneLoader.LoadScene(scene, SceneLoader.Transition.Iris, SceneLoader.Transition.Iris,
+                SceneLoader.Icon.Hourglass);
         }
     }
 
-    private void HighlightStage() {
+    private void HighlightStage(bool scrollIntoView = true) {
         if (page == null) {
             return;
         }
@@ -647,7 +657,7 @@ public class DebugMenuRoot : PluginComponent {
                 selectedTab = tab;
             }
         }
-        if (!globals && selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
+        if (scrollIntoView && !globals && selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
             float viewportHeight = sidebarViewportRect.rect.height;
             float maxScroll = Mathf.Max(0f, sidebarListRect.rect.height - viewportHeight);
             float rowBottom = selectedTab.Y + 46f;

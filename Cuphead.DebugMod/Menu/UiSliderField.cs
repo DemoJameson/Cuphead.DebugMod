@@ -24,6 +24,7 @@ internal sealed class UiSliderField {
     private readonly int decimals;
     private readonly bool lockable;
     private readonly bool showTrack;
+    private readonly bool compact;
 
     private GameObject root;
     private RectTransform hitRect;
@@ -66,7 +67,7 @@ internal sealed class UiSliderField {
     }
 
     private UiSliderField(float min, float max, float step, float snap, int decimals, bool lockable,
-        bool showTrack) {
+        bool showTrack, bool compact) {
         this.min = min;
         this.max = max;
         this.step = step;
@@ -74,6 +75,7 @@ internal sealed class UiSliderField {
         this.decimals = decimals;
         this.lockable = lockable;
         this.showTrack = showTrack;
+        this.compact = compact;
     }
 
     public static UiSliderField Create(
@@ -93,9 +95,10 @@ internal sealed class UiSliderField {
         Action<float> onDrag,
         Action onCommit,
         Action<bool> onLockToggle,
-        bool showTrack = true
+        bool showTrack = true,
+        bool compact = false
     ) {
-        UiSliderField slider = new UiSliderField(min, max, step, snap, decimals, lockable, showTrack);
+        UiSliderField slider = new UiSliderField(min, max, step, snap, decimals, lockable, showTrack, compact);
         slider.limitMin = limitMin;
         slider.limitMax = limitMax;
         slider.onDrag = onDrag;
@@ -176,8 +179,8 @@ internal sealed class UiSliderField {
         boxRect.anchorMin = new Vector2(1f, 0.5f);
         boxRect.anchorMax = new Vector2(1f, 0.5f);
         boxRect.pivot = new Vector2(1f, 0.5f);
-        float boxOffset = showTrack ? 20f : 18f;
-        float boxWidth = showTrack ? 64f : 54f;
+        float boxOffset = compact ? 8f : showTrack ? 20f : 18f;
+        float boxWidth = compact ? 30f : showTrack ? 64f : 54f;
         boxRect.anchoredPosition = new Vector2(-boxOffset, 0f);
         boxRect.sizeDelta = new Vector2(boxWidth, height - 4f);
         slider.boxBg = box.AddComponent<Image>();
@@ -187,10 +190,11 @@ internal sealed class UiSliderField {
         click.Owner = slider;
         GameObject boxTextGo = Ui.Create("Text", box.transform);
         Ui.Stretch(boxTextGo);
-        slider.boxText = Ui.Label(boxTextGo, slider.Format(slider.value), MenuTheme.FontSizeSmall, MenuTheme.Text, TextAnchor.MiddleRight);
+        slider.boxText = Ui.Label(boxTextGo, slider.Format(slider.value), compact ? 14 : MenuTheme.FontSizeSmall,
+            MenuTheme.Text, TextAnchor.MiddleRight);
         RectTransform boxTextRect = slider.boxText.rectTransform;
-        boxTextRect.offsetMin = new Vector2(4f, 0f);
-        boxTextRect.offsetMax = new Vector2(-6f, 0f);
+        boxTextRect.offsetMin = new Vector2(compact ? 2f : 4f, 0f);
+        boxTextRect.offsetMax = new Vector2(compact ? -2f : -6f, 0f);
         slider.caret = UiCaret.Create(boxTextGo.transform, "Caret");
 
         // up/down arrows
@@ -227,7 +231,7 @@ internal sealed class UiSliderField {
         rect.pivot = new Vector2(1f, 0.5f);
         float half = (height - 4f) / 2f;
         rect.anchoredPosition = new Vector2(0f, up ? half / 2f : -half / 2f);
-        rect.sizeDelta = new Vector2(showTrack ? 16f : 14f, half);
+        rect.sizeDelta = new Vector2(compact ? 8f : showTrack ? 16f : 14f, half);
         Button button = Ui.MakeButton(arrow, () => Step(up ? 1 : -1), MenuTheme.ButtonBg);
         GameObject iconGo = Ui.Create("Icon", arrow.transform);
         RectTransform iconRect = Ui.Rect(iconGo);
@@ -235,7 +239,7 @@ internal sealed class UiSliderField {
         iconRect.anchorMax = new Vector2(0.5f, 0.5f);
         iconRect.pivot = new Vector2(0.5f, 0.5f);
         iconRect.anchoredPosition = Vector2.zero;
-        iconRect.sizeDelta = new Vector2(10f, 8f);
+        iconRect.sizeDelta = new Vector2(compact ? 6f : 10f, compact ? 5f : 8f);
         Image icon = iconGo.AddComponent<Image>();
         icon.sprite = up ? UiIcons.TriangleUp : UiIcons.TriangleDown;
         icon.color = MenuTheme.Text;

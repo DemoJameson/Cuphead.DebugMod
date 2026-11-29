@@ -23,15 +23,24 @@ internal sealed class RngPage {
     private readonly Text profileLabel;
     private readonly Text footerStatus;
     private readonly Button copyButton;
-    private readonly Action<string, Level.Mode, DicePalaceLoadOptions> loadStage;
-    private readonly Dictionary<string, DicePalaceLoadOptions> diceLoadOptionsByStage =
-        new Dictionary<string, DicePalaceLoadOptions>(StringComparer.Ordinal);
+    private readonly Action<string, Level.Mode, StageLoadOptions> loadStage;
+    private readonly Dictionary<string, StageLoadOptions> stageLoadOptionsByStage =
+        new Dictionary<string, StageLoadOptions>(StringComparer.Ordinal);
     private CanvasGroup canvasGroup;
 
-    private Level.Mode tab = Level.Mode.Normal;
+    private Level.Mode selectedDifficulty = Level.Mode.Normal;
     private string selectedStage;
     private bool showingGlobals;
     private readonly HashSet<string> expanded = new HashSet<string>();
+
+    private Level.Mode EffectiveMode {
+        get {
+            Level.Mode fixedMode;
+            return StageCatalog.TryGetFixedMode(SelectedStage, out fixedMode)
+                ? fixedMode
+                : selectedDifficulty;
+        }
+    }
 
     /// <summary>The build-time width of the spot rows (window minus sidebar), kept current
     /// by the menu root when the window resizes; fixed-width controls derive from it so
@@ -45,7 +54,7 @@ internal sealed class RngPage {
     private readonly HashSet<string> expandedForms = new HashSet<string>(StringComparer.Ordinal);
 
     public RngPage(RectTransform content, RectTransform tabs, Text profileLabel, Text footerStatus,
-        Button copyButton, Action<string, Level.Mode, DicePalaceLoadOptions> loadStage) {
+        Button copyButton, Action<string, Level.Mode, StageLoadOptions> loadStage) {
         this.content = content;
         this.tabs = tabs;
         this.profileLabel = profileLabel;
@@ -59,11 +68,11 @@ internal sealed class RngPage {
         }
     }
 
-    private DicePalaceLoadOptions GetDiceLoadOptions(string stageId) {
-        DicePalaceLoadOptions options;
-        if (!diceLoadOptionsByStage.TryGetValue(stageId, out options)) {
-            options = new DicePalaceLoadOptions();
-            diceLoadOptionsByStage.Add(stageId, options);
+    private StageLoadOptions GetStageLoadOptions(string stageId) {
+        StageLoadOptions options;
+        if (!stageLoadOptionsByStage.TryGetValue(stageId, out options)) {
+            options = new StageLoadOptions();
+            stageLoadOptionsByStage.Add(stageId, options);
         }
         return options;
     }
@@ -271,19 +280,32 @@ internal sealed class RngPage {
 
         // one stage per page: the stage band doubles as the page header and hosts the
         // stage's Forms strip in advanced mode
-        y = AddStage(y, SelectedStage, RngSpots.StageLabel(SelectedStage));
+        bool hasRngSpots = HasRngSpots(SelectedStage);
+        StageDefinition selectedDefinition;
+        bool hasStageOptions = StageCatalog.TryGet(SelectedStage, out selectedDefinition) &&
+            selectedDefinition.OptionsKind != StageOptionsKind.None;
+        y = AddStage(y, SelectedStage, StageCatalog.Label(SelectedStage), hasRngSpots);
+        if (!hasRngSpots) {
+            if (!hasStageOptions) {
+                y = AddNote(y, "No additional options for this scene.");
+            }
+            content.sizeDelta = new Vector2(0f, y + 12f);
+            content.anchoredPosition = new Vector2(0f, Mathf.Clamp(scrollY, 0f, Mathf.Max(0f, content.sizeDelta.y)));
+            return;
+        }
 
         string lastGroup = null;
         bool advanced = Settings.EnablePatternForms.Value;
+        Level.Mode mode = EffectiveMode;
         foreach (RngSpot spot in RngSpots.All) {
             if (RngSpots.PageOf(spot.Id) != SelectedStage) {
                 continue;
             }
-            if (!spot.IsAvailable(tab)) {
+            if (!spot.IsAvailable(mode)) {
                 continue;
             }
 
-            RngOption[] options = spot.Options != null ? spot.Options(tab) : null;
+            RngOption[] options = spot.Options != null ? spot.Options(mode) : null;
             if (options != null && options.Length < 2 && string.IsNullOrEmpty(spot.CompoundWith)) {
                 continue; // nothing meaningful to control on this difficulty
             }
@@ -298,7 +320,7 @@ internal sealed class RngPage {
                 continue;
             }
 
-            if (spot.CompoundSecondary && spot.UiFor(tab) != RngUi.Radio) {
+            if (spot.CompoundSecondary && spot.UiFor(mode) != RngUi.Radio) {
                 continue; // edited inside its primary's compound card
             }
 
@@ -320,11 +342,12 @@ internal sealed class RngPage {
     /// but not something vanilla's without-replacement pick can produce.</summary>
     private float AddMinibossDuplicateWarning(float y) {
         List<int>[] pools = new List<int>[3];
+        Level.Mode mode = EffectiveMode;
         for (int i = 0; i < 3; i++) {
             pools[i] = new List<int>();
-            RngSpot spot = RngSpots.FindForMode(i == 0 ? RngSpots.BaronessMiniboss1 : i == 1 ? RngSpots.BaronessMiniboss2 : RngSpots.BaronessMiniboss3, tab);
+            RngSpot spot = RngSpots.FindForMode(i == 0 ? RngSpots.BaronessMiniboss1 : i == 1 ? RngSpots.BaronessMiniboss2 : RngSpots.BaronessMiniboss3, mode);
             RngProfile profile = RngProfiles.Active;
-            RngSpotConfig config = profile != null ? profile.GetSpot(spot.Key(tab)) : null;
+            RngSpotConfig config = profile != null ? profile.GetSpot(spot.Key(mode)) : null;
             if (config != null) {
                 foreach (RngPoolEntry entry in config.Pool) {
                     pools[i].Add(entry.IntValue);
@@ -355,12 +378,22 @@ internal sealed class RngPage {
         return y + 40f + 2f;
     }
 
-    private float AddStage(float y, string stageId, string stageLabel) {        GameObject titleRow = Ui.Row(content, "Section_" + stageId, MenuTheme.SectionBg, y, MenuTheme.SectionHeight);
+    private bool HasRngSpots(string stageId) {
+        foreach (RngSpot spot in RngSpots.All) {
+            if (RngSpots.PageOf(spot.Id) == stageId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private float AddStage(float y, string stageId, string stageLabel, bool showForms) {
+        GameObject titleRow = Ui.Row(content, "Section_" + stageId, MenuTheme.SectionBg, y, MenuTheme.SectionHeight);
         Ui.RowLabel(titleRow, stageLabel, MenuTheme.FontSizeLabel, MenuTheme.WindowBg, MenuTheme.Padding, 0f);
         y += MenuTheme.SectionHeight + Gap;
 
-        if (Settings.EnablePatternForms.Value) {
-            FormSetCard card = new FormSetCard(this, RngSpots.StageOfPage(stageId), tab);
+        if (showForms && Settings.EnablePatternForms.Value) {
+            FormSetCard card = new FormSetCard(this, RngSpots.StageOfPage(stageId), EffectiveMode);
             y = card.Build(content, y);
         }
         return y;
@@ -385,38 +418,44 @@ internal sealed class RngPage {
         }
 
         float right = MenuTheme.Padding;
-        bool dicePalace = RngSpots.StageOfPage(SelectedStage) == "DicePalace";
-        AddTabButton(row, "Expert", Level.Mode.Hard, ref right);
-        AddTabButton(row, "Regular", Level.Mode.Normal, ref right);
-        AddTabButton(row, "Simple", Level.Mode.Easy, ref right);
-        AddLoadBossButton(row, ref right);
+        StageDefinition stage;
+        bool hasStage = StageCatalog.TryGet(SelectedStage, out stage);
+        bool fixedDifficulty = StageCatalog.TryGetFixedMode(SelectedStage, out _);
+        AddTabButton(row, "Expert", Level.Mode.Hard, ref right, enabled: !fixedDifficulty);
+        AddTabButton(row, "Regular", Level.Mode.Normal, ref right, enabled: !fixedDifficulty);
+        AddTabButton(row, "Simple", Level.Mode.Easy, ref right, enabled: !fixedDifficulty);
+        StageLoadOptions options = GetStageLoadOptions(SelectedStage);
+        AddLoadBossButton(row, ref right, options);
 
-        if (dicePalace) {
-            DicePalaceLoadOptions options = GetDiceLoadOptions(SelectedStage);
+        if (hasStage && stage.DicePalace) {
+            DicePalaceLoadOptions diceOptions = options.DicePalace;
             AddCompactTicker(row, "DiceSuper", "Super", 48f, 0f, 50f, 5f, 2,
-                options.SuperMeter, ticker => {
-                    options.SuperMeter = ticker.Value;
-                    ticker.SetValue(options.SuperMeter);
+                diceOptions.SuperMeter, ticker => {
+                    diceOptions.SuperMeter = ticker.Value;
+                    ticker.SetValue(diceOptions.SuperMeter);
                 }, ref right);
             AddCompactTicker(row, "DiceHP", "HP", 28f, 1f, 9f, 1f, 0,
-                options.Health, ticker => {
-                    options.Health = Mathf.RoundToInt(ticker.Value);
-                    ticker.SetValue(options.Health);
+                diceOptions.Health, ticker => {
+                    diceOptions.Health = Mathf.RoundToInt(ticker.Value);
+                    ticker.SetValue(diceOptions.Health);
                 }, ref right);
             if (SelectedStage == RngSpots.DiceMainPage) {
-                AddStartingSpotCycle(row, ref right, options);
+                AddStartingSpotCycle(row, ref right, diceOptions);
             }
+        } else if (hasStage && stage.OptionsKind == StageOptionsKind.DiceGate) {
+            AddDiceGateControls(row, ref right, options.DiceGate);
+        } else if (hasStage && stage.OptionsKind == StageOptionsKind.Scoreboard) {
+            AddScoreboardControls(row, ref right, options.Scoreboard);
         } else {
             Ui.RowLabel(row, "Difficulty", MenuTheme.FontSizeLabel, MenuTheme.TextDim,
                 MenuTheme.Padding, right + MenuTheme.Padding);
         }
     }
 
-    private void AddLoadBossButton(GameObject row, ref float right, float gap = 14f) {
+    private void AddLoadBossButton(GameObject row, ref float right, StageLoadOptions options, float gap = 14f) {
         string stageId = SelectedStage;
-        DicePalaceLoadOptions options = GetDiceLoadOptions(stageId);
         GameObject buttonGo = Ui.TextButton(row.transform, "LoadStage", "Load Stage",
-            MenuTheme.LoadBossButtonWidth, 36f, () => loadStage(stageId, tab, options), MenuTheme.FontSizeButton);
+            MenuTheme.LoadBossButtonWidth, 36f, () => loadStage(stageId, EffectiveMode, options), MenuTheme.FontSizeButton);
         RectTransform rt = Ui.Rect(buttonGo);
         rt.anchorMin = new Vector2(1f, 0.5f);
         rt.anchorMax = new Vector2(1f, 0.5f);
@@ -439,6 +478,100 @@ internal sealed class RngPage {
             decimals, initial, false, null, null, null, () => onCommit(ticker), null, false);
         Ui.PlaceRight(ticker.Root, right + labelWidth + 2f);
         right += labelWidth + 2f + 80f + 2f;
+    }
+
+    private UiCycle AddLabeledCycle(GameObject row, string name, string label, float labelWidth,
+        float width, float height, string initialText, Action onPrev, Action onNext, ref float right) {
+        GameObject labelGo = Ui.Create(name + "Label", row.transform);
+        Ui.PlaceRight(labelGo, right);
+        RectTransform labelRect = Ui.Rect(labelGo);
+        labelRect.sizeDelta = new Vector2(labelWidth, 24f);
+        Ui.Label(labelGo, label, MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleRight);
+
+        UiCycle cycle = UiCycle.Create(row.transform, name, width, height, initialText, onPrev, onNext);
+        Ui.PlaceRight(cycle.Root, right + labelWidth + 2f);
+        right += labelWidth + 2f + width + 2f;
+        return cycle;
+    }
+
+    private void AddDiceGateControls(GameObject row, ref float right, DiceGateLoadOptions options) {
+        string[] passages = { "Blocked", "Open" };
+        int passage = options.Passage == DiceGatePassage.Open ? 1 : 0;
+        UiCycle passageCycle = null;
+        passageCycle = AddLabeledCycle(row, "DiceGatePassage", "Passage", 56f, 130f, 36f,
+            passages[passage], () => CyclePassage(-1), () => CyclePassage(1), ref right);
+
+        string[] locations = { "Isle 1", "Isle 2" };
+        int location = options.Location == DiceGateLocation.Isle2 ? 1 : 0;
+        UiCycle locationCycle = null;
+        locationCycle = AddLabeledCycle(row, "DiceGateLocation", "Location", 50f, 130f, 36f,
+            locations[location], () => CycleLocation(-1), () => CycleLocation(1), ref right);
+
+        void CyclePassage(int direction) {
+            passage = (passage + direction + passages.Length) % passages.Length;
+            options.Passage = passage == 1 ? DiceGatePassage.Open : DiceGatePassage.Blocked;
+            passageCycle.SetText(passages[passage]);
+        }
+
+        void CycleLocation(int direction) {
+            location = (location + direction + locations.Length) % locations.Length;
+            options.Location = location == 1 ? DiceGateLocation.Isle2 : DiceGateLocation.Isle1;
+            locationCycle.SetText(locations[location]);
+        }
+    }
+
+    private void AddScoreboardControls(GameObject row, ref float right, WinScreenLoadOptions options) {
+        UiCheck newBest = UiCheck.Create(row.transform, "ScoreboardNewBest", 20f, options.NewBest,
+            value => { options.NewBest = value; });
+        Ui.PlaceRight(newBest.Root, right);
+        GameObject newBestLabelGo = Ui.Create("ScoreboardNewBestLabel", row.transform);
+        Ui.PlaceRight(newBestLabelGo, right + 24f);
+        RectTransform newBestLabelRect = Ui.Rect(newBestLabelGo);
+        newBestLabelRect.sizeDelta = new Vector2(50f, 24f);
+        Ui.Label(newBestLabelGo, "New Best", MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleLeft);
+        right += 24f + 50f + 2f;
+
+        AddScoreboardTicker(row, "ScoreboardCoins", "Coin", 26f, 0f, 5f, options.GoldCoin,
+            value => { options.GoldCoin = value; }, ref right);
+        AddScoreboardTicker(row, "ScoreboardSuper", "Super", 30f, 0f, 99f, options.SuperMeter,
+            value => { options.SuperMeter = value; }, ref right);
+        AddScoreboardTicker(row, "ScoreboardParries", "Parries", 36f, 0f, 99f, options.Parries,
+            value => { options.Parries = value; }, ref right);
+        AddScoreboardTicker(row, "ScoreboardHP", "HP", 16f, 0f, 3f, options.Health,
+            value => { options.Health = value; }, ref right);
+        AddScoreboardTicker(row, "ScoreboardTime", "Time", 24f, 0f, 999f, options.Time,
+            value => { options.Time = value; }, ref right);
+
+        string[] variants = { "Boss", "Run & Gun" };
+        int variant = options.Variant == WinScreenVariant.RunNGun ? 1 : 0;
+        UiCycle variantCycle = null;
+        variantCycle = AddLabeledCycle(row, "ScoreboardVariant", "Type", 24f, 144f, 28f,
+            variants[variant], () => CycleVariant(-1), () => CycleVariant(1), ref right);
+
+        void CycleVariant(int direction) {
+            variant = (variant + direction + variants.Length) % variants.Length;
+            options.Variant = variant == 1 ? WinScreenVariant.RunNGun : WinScreenVariant.Boss;
+            variantCycle.SetText(variants[variant]);
+        }
+    }
+
+    private void AddScoreboardTicker(GameObject row, string name, string label, float labelWidth,
+        float min, float max, int initial, Action<int> onCommit, ref float right) {
+        GameObject labelGo = Ui.Create(name + "Label", row.transform);
+        Ui.PlaceRight(labelGo, right);
+        RectTransform labelRect = Ui.Rect(labelGo);
+        labelRect.sizeDelta = new Vector2(labelWidth, 24f);
+        Ui.Label(labelGo, label, MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleRight);
+
+        UiSliderField ticker = null;
+        ticker = UiSliderField.Create(row.transform, name, 46f, 32f, min, max, 1f, 1f,
+            0, initial, false, null, null, null, () => {
+                int value = Mathf.RoundToInt(ticker.Value);
+                onCommit(value);
+                ticker.SetValue(value);
+            }, null, showTrack: false, compact: true);
+        Ui.PlaceRight(ticker.Root, right + labelWidth + 2f);
+        right += labelWidth + 2f + 46f + 2f;
     }
 
     private void AddStartingSpotCycle(GameObject row, ref float right, DicePalaceLoadOptions options) {
@@ -465,7 +598,7 @@ internal sealed class RngPage {
     }
 
     private void AddTabButton(GameObject row, string label, Level.Mode mode, ref float right,
-        float width = 104f, float gap = 12f) {
+        float width = 104f, float gap = 12f, bool enabled = true) {
         GameObject buttonGo = Ui.Create("Tab_" + label, row.transform);
         RectTransform rt = Ui.Rect(buttonGo);
         rt.anchorMin = new Vector2(1f, 0.5f);
@@ -475,15 +608,20 @@ internal sealed class RngPage {
         rt.sizeDelta = new Vector2(width, 36f);
         right += width + gap;
 
-        bool selected = tab == mode;
-        Ui.MakeButton(buttonGo, () => {
-            tab = mode;
-            Refresh();
-        }, selected ? MenuTheme.Accent : MenuTheme.ButtonBg);
+        bool selected = enabled && selectedDifficulty == mode;
+        if (enabled) {
+            Ui.MakeButton(buttonGo, () => {
+                selectedDifficulty = mode;
+                Refresh();
+            }, selected ? MenuTheme.Accent : MenuTheme.ButtonBg);
+        } else {
+            Ui.Panel(buttonGo, MenuTheme.DisabledButtonBg);
+        }
 
         GameObject textGo = Ui.Create("Label", buttonGo.transform);
         Ui.Stretch(textGo);
-        Ui.Label(textGo, label, MenuTheme.FontSizeButton, selected ? MenuTheme.WindowBg : MenuTheme.Text, TextAnchor.MiddleCenter);
+        Color labelColor = !enabled ? MenuTheme.TextDim : selected ? MenuTheme.WindowBg : MenuTheme.Text;
+        Ui.Label(textGo, label, MenuTheme.FontSizeButton, labelColor, TextAnchor.MiddleCenter);
     }
 
     private float AddNote(float y, string text) {
@@ -498,10 +636,11 @@ internal sealed class RngPage {
     // ------------------------------------------------------------------
 
     private float AddSpotCard(float y, RngSpot spot, RngOption[] options) {
+        Level.Mode mode = EffectiveMode;
         return BuildSpotEditor(y, spot, options, spot.Id,
-            s => new PatternCard.SpotBinding(s, tab),
-            s => new SpotIntBackend(s, tab),
-            s => new SpotFloatBackend(s, tab));
+            s => new PatternCard.SpotBinding(s, mode),
+            s => new SpotIntBackend(s, mode),
+            s => new SpotFloatBackend(s, mode));
     }
 
     /// <summary>Builds any spot editor against either the simple profile or a form.
@@ -510,36 +649,37 @@ internal sealed class RngPage {
         Func<RngSpot, PatternCard.Binding> binding,
         Func<RngSpot, IntSequenceBackend> intBackend,
         Func<RngSpot, FloatSequenceBackend> floatBackend) {
+        Level.Mode mode = EffectiveMode;
         if (!string.IsNullOrEmpty(spot.CompoundWith)) {
-            RngSpot secondary = RngSpots.FindForMode(spot.CompoundWith, tab);
-            if (secondary != null && secondary.UiFor(tab) == RngUi.Radio) {
+            RngSpot secondary = RngSpots.FindForMode(spot.CompoundWith, mode);
+            if (secondary != null && secondary.UiFor(mode) == RngUi.Radio) {
                 return y; // the paired index renders standalone below
             }
-            if (spot.UiFor(tab) == RngUi.IndexedPattern) {
-                IndexedPatternCard card = new IndexedPatternCard(this, spot, secondary, tab,
-                    secondary.Label, options, secondary.Options(tab),
+            if (spot.UiFor(mode) == RngUi.IndexedPattern) {
+                IndexedPatternCard card = new IndexedPatternCard(this, spot, secondary, mode,
+                    secondary.Label, options, secondary.Options(mode),
                     binding(spot), binding(secondary), intBackend(spot), intBackend(secondary),
                     expansionKey);
                 return card.Build(content, y);
             }
-            if (spot.UiFor(tab) == RngUi.SequenceCompound || (spot.UiFor(tab) == RngUi.Derived && spot.PerEvent)) {
-                CompoundSequenceCard card = new CompoundSequenceCard(this, spot, secondary, tab,
+            if (spot.UiFor(mode) == RngUi.SequenceCompound || (spot.UiFor(mode) == RngUi.Derived && spot.PerEvent)) {
+                CompoundSequenceCard card = new CompoundSequenceCard(this, spot, secondary, mode,
                     intBackend(spot), intBackend(secondary), options, spot.CompoundStartOptions,
                     expansionKey);
                 return card.Build(content, y);
             }
-            CompoundCard compound = new CompoundCard(this, spot, tab, options,
+            CompoundCard compound = new CompoundCard(this, spot, mode, options,
                 binding(spot), binding(secondary), spot.CompoundStartOptions,
                 spot.CompoundPrimaryLabel ?? "Pattern",
                 spot.CompoundSecondaryLabel ?? "Start at", expansionKey);
             return compound.Build(content, y);
         }
         if (spot.Shape == RngShape.Float) {
-            FloatCard floatCard = new FloatCard(this, spot, tab, floatBackend(spot), expansionKey);
+            FloatCard floatCard = new FloatCard(this, spot, mode, floatBackend(spot), expansionKey);
             return floatCard.Build(content, y);
         }
-        IntSequenceBackend sequenceBackend = SupportsSequences(spot, tab) ? intBackend(spot) : null;
-        PatternCard patternCard = new PatternCard(this, spot, options, tab,
+        IntSequenceBackend sequenceBackend = SupportsSequences(spot, mode) ? intBackend(spot) : null;
+        PatternCard patternCard = new PatternCard(this, spot, options, mode,
             spot.Shape == RngShape.StartPool, binding(spot), sequenceBackend, expansionKey);
         return patternCard.Build(content, y);
     }

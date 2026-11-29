@@ -390,12 +390,11 @@ public class LoadoutEntryData
 public static class LoadoutSelectList_SetupList_Patch
 {
     private const string WeaponIconName = "DebugLoadoutWeaponIcon";
-    private static LevelHUDWeapon weaponIconTemplate;
+    private static GameObject weaponIconTemplate;
     private static readonly FieldInfo WeaponIconPrefabField = AccessTools.Field(typeof(LevelHUDPlayer), "weaponIconPrefab");
 
-    // The weapon icon template only exists inside the level HUD prefab, so it is cached the
-    // moment a LevelHUDPlayer initializes. Its Awake is inherited from AbstractMonoBehaviour,
-    // so Init is the earliest hook declared on the class itself.
+    // Cache a passive visual clone. LevelHUDWeapon.Awake starts a HUD animation coroutine,
+    // so the component is removed while the clone is beneath an inactive root.
     [HarmonyPatch(typeof(LevelHUDPlayer), nameof(LevelHUDPlayer.Init))]
     [HarmonyPostfix]
     private static void CacheWeaponIconOnHudInit(LevelHUDPlayer __instance)
@@ -410,10 +409,13 @@ public static class LoadoutSelectList_SetupList_Patch
             return;
         }
 
-        weaponIconTemplate = UnityEngine.Object.Instantiate(source);
-        weaponIconTemplate.gameObject.name = WeaponIconName + "Template";
-        weaponIconTemplate.gameObject.SetActive(false);
-        UnityEngine.Object.DontDestroyOnLoad(weaponIconTemplate.gameObject);
+        GameObject templateRoot = new GameObject(WeaponIconName + "Template");
+        templateRoot.SetActive(false);
+        GameObject iconObject = UnityEngine.Object.Instantiate(source.gameObject, templateRoot.transform, false);
+        iconObject.name = WeaponIconName;
+        UnityEngine.Object.DestroyImmediate(iconObject.GetComponent<LevelHUDWeapon>());
+        weaponIconTemplate = iconObject;
+        UnityEngine.Object.DontDestroyOnLoad(templateRoot);
     }
 
     private class LoadoutButtonInfo
@@ -498,9 +500,8 @@ public static class LoadoutSelectList_SetupList_Patch
             return;
         }
 
-        GameObject iconObject = UnityEngine.Object.Instantiate(weaponIconTemplate.gameObject, button.transform, false);
+        GameObject iconObject = UnityEngine.Object.Instantiate(weaponIconTemplate, button.transform, false);
         iconObject.name = WeaponIconName;
-        UnityEngine.Object.DestroyImmediate(iconObject.GetComponent<LevelHUDWeapon>());
         iconObject.SetActive(true);
 
         Animator animator = iconObject.GetComponent<Animator>();

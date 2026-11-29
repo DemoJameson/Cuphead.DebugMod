@@ -68,7 +68,9 @@ internal sealed class DicePalaceLoadOptions {
     public static void LoadWithRetryTiming(Levels level) {
         float transitionStartTime = SceneLoader.properties.transitionStartTime;
         SceneLoader.properties.transitionStartTime = 0.25f;
-        SceneLoader.LoadLevel(level, SceneLoader.Transition.Fade, SceneLoader.Icon.None);
+        SceneLoader.SetCurrentLevel(level);
+        SceneLoader.LoadScene(LevelProperties.GetLevelScene(level), SceneLoader.Transition.Fade,
+            SceneLoader.Transition.Iris, SceneLoader.Icon.None);
         SceneLoader.properties.transitionStartTime = transitionStartTime;
     }
 

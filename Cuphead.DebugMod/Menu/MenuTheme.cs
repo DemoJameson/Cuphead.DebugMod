@@ -26,6 +26,7 @@ internal static class MenuTheme {
     public static readonly Color TextDim = new Color(0.70f, 0.70f, 0.75f);
     public static readonly Color Warning = new Color(0.90f, 0.38f, 0.10f);   // non-vanilla configuration warnings
     public static readonly Color ButtonBg = new Color(0.24f, 0.24f, 0.30f);
+    public static readonly Color DisabledButtonBg = new Color(0.18f, 0.18f, 0.22f);
     public static readonly Color GlobalsButtonBg = new Color(0.16f, 0.28f, 0.36f);
     public static readonly Color GlobalsButtonSelectedBg = new Color(0.20f, 0.45f, 0.58f);
     public static readonly Color CaretColor = new Color(0.95f, 0.95f, 1.00f);
