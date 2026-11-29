@@ -27,6 +27,7 @@ public class HookHelper : PluginComponent {
         EnsureStageLoadPatches(typeof(WinScreenLoadOverride), AccessTools.Method(typeof(WinScreen), "Awake"));
         EnsureStageLoadPatches(typeof(DiceGateLoadOverride), AccessTools.Method(typeof(DiceGateLevel), "Start"));
         EnsureStageLoadPatches(typeof(MausoleumLoadOverride), AccessTools.Method(typeof(MausoleumLevel), "Awake"));
+        EnsureStageLoadPatches(typeof(StageLoadTiming), AccessTools.Method(typeof(Level), "Start"));
     }
 
     private static void EnsureStageLoadPatches(Type patchClass, MethodBase target) {

@@ -592,6 +592,20 @@ public class DebugMenuRoot : PluginComponent {
 
         if (stage.GameLevel.HasValue) {
             Level.SetCurrentMode(loadMode);
+            bool guardTiming = stage.GameLevel.Value == Levels.Tutorial ||
+                stage.GameLevel.Value == Levels.ShmupTutorial ||
+                stage.GameLevel.Value == Levels.House;
+#if v1_3
+            guardTiming = guardTiming || stage.GameLevel.Value == Levels.ChaliceTutorial ||
+                stage.GameLevel.Value == Levels.ChessCastle;
+#endif
+            if (guardTiming) {
+                StageLoadTiming.Request(stage.GameLevel.Value);
+            } else {
+                StageLoadTiming.Clear();
+            }
+        } else {
+            StageLoadTiming.Clear();
         }
         if (stage.GameLevel == Levels.Mausoleum) {
             MausoleumLoadOverride.Request(loadMode);

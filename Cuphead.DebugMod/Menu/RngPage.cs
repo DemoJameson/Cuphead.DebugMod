@@ -498,13 +498,13 @@ internal sealed class RngPage {
         string[] passages = { "Blocked", "Open" };
         int passage = options.Passage == DiceGatePassage.Open ? 1 : 0;
         UiCycle passageCycle = null;
-        passageCycle = AddLabeledCycle(row, "DiceGatePassage", "Passage", 56f, 130f, 36f,
+        passageCycle = AddLabeledCycle(row, "DiceGatePassage", "Passage", 72f, 175f, 36f,
             passages[passage], () => CyclePassage(-1), () => CyclePassage(1), ref right);
 
         string[] locations = { "Isle 1", "Isle 2" };
         int location = options.Location == DiceGateLocation.Isle2 ? 1 : 0;
         UiCycle locationCycle = null;
-        locationCycle = AddLabeledCycle(row, "DiceGateLocation", "Location", 50f, 130f, 36f,
+        locationCycle = AddLabeledCycle(row, "DiceGateLocation", "Location", 78f, 175f, 36f,
             locations[location], () => CycleLocation(-1), () => CycleLocation(1), ref right);
 
         void CyclePassage(int direction) {
@@ -523,29 +523,29 @@ internal sealed class RngPage {
     private void AddScoreboardControls(GameObject row, ref float right, WinScreenLoadOptions options) {
         UiCheck newBest = UiCheck.Create(row.transform, "ScoreboardNewBest", 20f, options.NewBest,
             value => { options.NewBest = value; });
-        Ui.PlaceRight(newBest.Root, right);
+        Ui.PlaceRight(newBest.Root, right + 54f);
         GameObject newBestLabelGo = Ui.Create("ScoreboardNewBestLabel", row.transform);
-        Ui.PlaceRight(newBestLabelGo, right + 24f);
+        Ui.PlaceRight(newBestLabelGo, right);
         RectTransform newBestLabelRect = Ui.Rect(newBestLabelGo);
         newBestLabelRect.sizeDelta = new Vector2(50f, 24f);
         Ui.Label(newBestLabelGo, "New Best", MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleLeft);
         right += 24f + 50f + 2f;
 
-        AddScoreboardTicker(row, "ScoreboardCoins", "Coin", 26f, 0f, 5f, options.GoldCoin,
+        AddScoreboardTicker(row, "ScoreboardCoins", "Coin", 0f, 5f, options.GoldCoin,
             value => { options.GoldCoin = value; }, ref right);
-        AddScoreboardTicker(row, "ScoreboardSuper", "Super", 30f, 0f, 99f, options.SuperMeter,
+        AddScoreboardTicker(row, "ScoreboardSuper", "Super", 0f, 99f, options.SuperMeter,
             value => { options.SuperMeter = value; }, ref right);
-        AddScoreboardTicker(row, "ScoreboardParries", "Parries", 36f, 0f, 99f, options.Parries,
+        AddScoreboardTicker(row, "ScoreboardParries", "Parries", 0f, 99f, options.Parries,
             value => { options.Parries = value; }, ref right);
-        AddScoreboardTicker(row, "ScoreboardHP", "HP", 16f, 0f, 3f, options.Health,
+        AddScoreboardTicker(row, "ScoreboardHP", "HP", 0f, 3f, options.Health,
             value => { options.Health = value; }, ref right);
-        AddScoreboardTicker(row, "ScoreboardTime", "Time", 24f, 0f, 999f, options.Time,
+        AddScoreboardTicker(row, "ScoreboardTime", "Time", 0f, 999f, options.Time,
             value => { options.Time = value; }, ref right);
 
         string[] variants = { "Boss", "Run & Gun" };
         int variant = options.Variant == WinScreenVariant.RunNGun ? 1 : 0;
         UiCycle variantCycle = null;
-        variantCycle = AddLabeledCycle(row, "ScoreboardVariant", "Type", 24f, 144f, 28f,
+        variantCycle = AddLabeledCycle(row, "ScoreboardVariant", "Type", 42f, 144f, 28f,
             variants[variant], () => CycleVariant(-1), () => CycleVariant(1), ref right);
 
         void CycleVariant(int direction) {
@@ -555,23 +555,36 @@ internal sealed class RngPage {
         }
     }
 
-    private void AddScoreboardTicker(GameObject row, string name, string label, float labelWidth,
+    private void AddScoreboardTicker(GameObject row, string name, string label,
         float min, float max, int initial, Action<int> onCommit, ref float right) {
-        GameObject labelGo = Ui.Create(name + "Label", row.transform);
-        Ui.PlaceRight(labelGo, right);
-        RectTransform labelRect = Ui.Rect(labelGo);
-        labelRect.sizeDelta = new Vector2(labelWidth, 24f);
-        Ui.Label(labelGo, label, MenuTheme.FontSizeSmall, MenuTheme.TextDim, TextAnchor.MiddleRight);
+        const float width = 54f;
+        GameObject group = Ui.Create(name + "Group", row.transform);
+        Ui.PlaceRight(group, right);
+        RectTransform groupRect = Ui.Rect(group);
+        groupRect.sizeDelta = new Vector2(width, 46f);
 
         UiSliderField ticker = null;
-        ticker = UiSliderField.Create(row.transform, name, 46f, 32f, min, max, 1f, 1f,
+        ticker = UiSliderField.Create(group.transform, name, width, 28f, min, max, 1f, 1f,
             0, initial, false, null, null, null, () => {
                 int value = Mathf.RoundToInt(ticker.Value);
                 onCommit(value);
                 ticker.SetValue(value);
             }, null, showTrack: false, compact: true);
-        Ui.PlaceRight(ticker.Root, right + labelWidth + 2f);
-        right += labelWidth + 2f + 46f + 2f;
+        RectTransform tickerRect = Ui.Rect(ticker.Root);
+        tickerRect.anchorMin = new Vector2(1f, 0.5f);
+        tickerRect.anchorMax = new Vector2(1f, 0.5f);
+        tickerRect.pivot = new Vector2(1f, 0.5f);
+        tickerRect.anchoredPosition = new Vector2(0f, 8f);
+
+        GameObject labelGo = Ui.Create(name + "Label", group.transform);
+        RectTransform labelRect = Ui.Rect(labelGo);
+        labelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        labelRect.pivot = new Vector2(0.5f, 0.5f);
+        labelRect.sizeDelta = new Vector2(width, 14f);
+        labelRect.anchoredPosition = new Vector2(0f, -14f);
+        Ui.Label(labelGo, label, MenuTheme.FontSizeTiny, MenuTheme.TextDim, TextAnchor.MiddleCenter);
+        right += width + 4f;
     }
 
     private void AddStartingSpotCycle(GameObject row, ref float right, DicePalaceLoadOptions options) {

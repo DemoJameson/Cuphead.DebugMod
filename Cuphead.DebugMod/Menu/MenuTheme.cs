@@ -74,6 +74,7 @@ internal static class MenuTheme {
     public static readonly int FontSizeTitle = 28;
     public static readonly int FontSizeLabel = 21;
     public static readonly int FontSizeSmall = 16;
+    public static readonly int FontSizeTiny = 12;
     public static readonly int FontSizeButton = 20;
 
     /// <summary>
