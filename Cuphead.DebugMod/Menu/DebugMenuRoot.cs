@@ -625,7 +625,7 @@ public class DebugMenuRoot : PluginComponent {
 
         Close();
         if (stage.DicePalace && sameScene && stage.GameLevel.HasValue) {
-            DicePalaceLoadOptions.LoadWithRetryTiming(stage.GameLevel.Value);
+            LoopLastScene.RunUnlooped(() => DicePalaceLoadOptions.LoadWithRetryTiming(stage.GameLevel.Value));
             return;
         }
 
@@ -636,13 +636,15 @@ public class DebugMenuRoot : PluginComponent {
         } else {
             scene = stage.Scene.Value;
         }
-        if (stage.OptionsKind == StageOptionsKind.Scoreboard) {
-            SceneLoader.LoadScene(scene, SceneLoader.Transition.Fade, SceneLoader.Transition.Fade,
-                SceneLoader.Icon.None);
-        } else {
-            SceneLoader.LoadScene(scene, SceneLoader.Transition.Iris, SceneLoader.Transition.Iris,
-                SceneLoader.Icon.Hourglass);
-        }
+        LoopLastScene.RunUnlooped(() => {
+            if (stage.OptionsKind == StageOptionsKind.Scoreboard) {
+                SceneLoader.LoadScene(scene, SceneLoader.Transition.Fade, SceneLoader.Transition.Fade,
+                    SceneLoader.Icon.None);
+            } else {
+                SceneLoader.LoadScene(scene, SceneLoader.Transition.Iris, SceneLoader.Transition.Iris,
+                    SceneLoader.Icon.Hourglass);
+            }
+        });
     }
 
     private void HighlightStage(bool scrollIntoView = true) {

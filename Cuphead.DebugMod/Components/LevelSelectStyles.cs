@@ -9,6 +9,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using BepInEx.CupheadDebugMod;
 using BepInEx.CupheadDebugMod.Config;
+using BepInEx.CupheadDebugMod.Components;
 [HarmonyPatch(typeof(LevelSelectList), "SetupList")]
 public static class LevelSelectList_SetupList_Patch
 {
@@ -295,14 +296,19 @@ public static class LevelSelectList_SetupList_Patch
 
     private static void FixLevelButton(UnityEngine.UI.Button button, Scenes scene)
     {
-        Levels level;
-        if (!TryGetLevelForScene(scene, out level))
-        {
-            return;
-        }
         button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(() => SceneLoader.LoadLevel(
-            level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass));
+        button.onClick.AddListener(() => LoopLastScene.RunUnlooped(() => {
+            Levels level;
+            if (TryGetLevelForScene(scene, out level))
+            {
+                SceneLoader.LoadLevel(level, SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass);
+            }
+            else
+            {
+                SceneLoader.LoadScene(scene, SceneLoader.Transition.Iris,
+                    SceneLoader.Transition.Iris, SceneLoader.Icon.Hourglass);
+            }
+        }));
     }
 
     [HarmonyPostfix]

@@ -68,7 +68,7 @@ public class Settings : PluginComponent {
     public static ConfigEntry<RelicLevels> RelicLevel;
 #endif
 
-    public static ConfigEntry<bool> LoopWinScreen;
+    public static ConfigEntry<bool> LoopLastScene;
 
     public static ConfigEntry<bool> SkipToLastSafeSpace;
 
@@ -144,7 +144,8 @@ public class Settings : PluginComponent {
         RelicLevel = config.Bind("DLC", "Relic Level", RelicLevels.Default, browsable: false);
 #endif
 
-        LoopWinScreen = config.Bind("Scoreboard", "Loop Scoreboard", false, --order, browsable: false);
+        ConfigEntry<bool> legacyLoopScoreboard = config.Bind("Scoreboard", "Loop Scoreboard", false, --order, browsable: false);
+        LoopLastScene = config.Bind("General", "Loop Last Scene", legacyLoopScoreboard.Value, --order, browsable: false);
 
         SkipToLastSafeSpace = config.Bind("King Dice", "Skip To Last Safe Space", false, --order, browsable: false);
 
