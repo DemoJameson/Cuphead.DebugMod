@@ -354,13 +354,6 @@ public static class LevelSelectList_SetupList_Patch
             if (entryData.bgColor.HasValue)
             {
                 ApplyButtonColors(button, entryData.bgColor.Value);
-                LevelSelectConfigSettings settings = button.GetComponent<LevelSelectConfigSettings>();
-                if (settings == null)
-                {
-                    settings = button.gameObject.AddComponent<LevelSelectConfigSettings>();
-                }
-
-                settings.Initialize(button, textComponent, GetConfigSearch(entryData.name));
             }
 
             button.transform.SetSiblingIndex(siblingIndex++);
