@@ -196,8 +196,7 @@ internal static class RngCardUi {
         int count = 0;
         foreach (RngOption option in options) {
             if (option.Columns != null) {
-                count = option.Columns.Length;
-                break;
+                count = Math.Max(count, option.Columns.Length);
             }
         }
         if (count == 0) {

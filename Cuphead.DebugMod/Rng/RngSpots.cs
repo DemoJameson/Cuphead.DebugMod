@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 
 namespace BepInEx.CupheadDebugMod.Rng;
@@ -661,10 +662,9 @@ internal static class RngSpots {
     public const string AirTerrierRotation = "Airplane/Phase2/TerrierRotation";
     public const string AirLaserPattern = "Airplane/Phase3/LaserPattern";
 
-    // The Moonshine Mob. The spider's first action is rolled once per phase; its
-    // position / action / action position are flattened starts; the mine placement is a
-    // flattened start; the anteater snout position is flattened and its action is a row
-    // pick.
+    // The Moonshine Mob. The spider's first action is rolled once per phase; spider
+    // position/action/action position are flattened starts, mine placement is a row pick,
+    // snout position is a three-lane start, and snout action is a row pick.
     public const string RumSpiderFirstAction = "RumRunners/Phase1/SpiderFirstAction";
     public const string RumSpiderPosition = "RumRunners/Phase1/SpiderPosition";
     public const string RumSpiderAction = "RumRunners/Phase1/SpiderAction";
@@ -1876,33 +1876,33 @@ internal static class RngSpots {
         ) { PerEvent = true, Badge = RngBadgeKind.Once, OncePerFight = true },
         new RngSpot(
             RumSpiderPosition, "Phase 1", "Spider Position", RngShape.StartPool, true, true,
-            mode => RumFlattenedOptions(mode, state => state.spider.spiderPositionString),
-            "The flattened entry the spider's position cycle begins on; later passes follow the cycle in order."
+            mode => RumPositionOptions(mode, state => state.spider.spiderPositionString),
+            "The position-cycle entry used on the spider's first re-entry; later passes follow the cycle in order. Caterpillar cannot use the Top lane: when its cycle entry is Top, vanilla rerolls it to Middle or Bottom."
         ),
         new RngSpot(
             RumSpiderAction, "Phase 1", "Spider Action", RngShape.StartPool, true, true,
             mode => RumActionOptions(mode, state => state.spider.spiderActionString),
-            "The flattened action (B = bouncing beetle, G = grubs, M = mine) the spider's action cycle begins on."
+            "The action (caterpillar, grubs, mines, or nothing) the spider's action cycle begins on."
         ),
         new RngSpot(
             RumSpiderActionPosition, "Phase 1", "Spider Action Position", RngShape.StartPool, true, true,
-            mode => RumFlattenedStringOptions(mode, state => state.spider.spiderActionPositionString),
-            "The flattened entry the summon position cycle begins on; later summons follow the cycle in order."
+            mode => RumPercentOptions(mode, state => state.spider.spiderActionPositionString),
+            "The summon position used on the spider's first Mines or Grubs re-entry; later summons follow the fixed percentage cycle. Caterpillar uses its own fixed position and ignores this setting."
         ),
         new RngSpot(
             RumMinePlacement, "Phase 1", "Mine Placement", RngShape.StartPool, true, false,
-            mode => RumFlattenedOptions(mode, state => state.mine.minePlacementString),
-            "The flattened entry the mine placement cycle begins on; later mines follow the cycle in order."
+            mode => RumMineRowOptions(mode),
+            "The mine-placement row used at the start of a wave; each row lists its mine positions in spawn order. Later rows are reached in order as placements advance."
         ),
         new RngSpot(
             RumSnoutPosition, "Phase 3", "Snout Position", RngShape.StartPool, true, true,
-            mode => RumFlattenedOptions(mode, state => state.anteaterSnout.snoutPosString),
-            "The flattened entry the snout position cycle begins on."
+            mode => Fixed("Top", "Middle", "Bottom"),
+            "The lane used by the first snout attack; later attacks follow the fixed position cycle."
         ),
         new RngSpot(
             RumSnoutAction, "Phase 3", "Snout Action", RngShape.StartPool, true, false,
             mode => RumStringListOptions(mode, state => state.anteaterSnout.snoutActionArray),
-            "The action row the anteater's snout starts on; later snout attacks walk the rows in order."
+            "The action row the anteater's snout starts on; later snout attacks walk the rows in order. Long Intro means a slightly longer wind-up before that attack."
         )
     };
 
@@ -5403,6 +5403,82 @@ internal static class RngSpots {
         return new RngOption[0];
     }
 
+    private static RngOption[] RumPositionOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string[]> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            if (state == null) {
+                return new RngOption[0];
+            }
+            string[] entries = FlattenedEntries(pick(state));
+            string[] labels = new string[entries.Length];
+            for (int i = 0; i < labels.Length; i++) {
+                switch (entries[i].Trim()) {
+                    case "0":
+                        labels[i] = "Bottom";
+                        break;
+                    case "1":
+                        labels[i] = "Middle";
+                        break;
+                    case "2":
+                        labels[i] = "Top";
+                        break;
+                    default:
+                        labels[i] = entries[i];
+                        break;
+                }
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] RumMineRowOptions(Level.Mode mode) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            string[] rows = state == null ? null : state.mine.minePlacementString;
+            if (rows == null) {
+                return new RngOption[0];
+            }
+            RngOption[] options = new RngOption[rows.Length];
+            for (int i = 0; i < rows.Length; i++) {
+                string[] entries = rows[i].Split(new[] { ',' });
+                string[] labels = new string[entries.Length];
+                for (int j = 0; j < entries.Length; j++) {
+                    int slot;
+                    labels[j] = int.TryParse(entries[j].Trim(), out slot)
+                        ? RumMinePositionLabel(slot)
+                        : entries[j].Trim();
+                }
+                options[i] = new RngOption(labels, i);
+            }
+            return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static string RumMinePositionLabel(int slot) {
+        switch (slot) {
+            case 0: return "Top Far-Left";
+            case 1: return "Top Left";
+            case 2: return "Top Center";
+            case 3: return "Top Right";
+            case 4: return "Top Far-Right";
+            case 5: return "Middle Far-Left";
+            case 6: return "Middle Left";
+            case 7: return "Middle Center";
+            case 8: return "Middle Right";
+            case 9: return "Middle Far-Right";
+            case 10: return "Bottom Far-Left";
+            case 11: return "Bottom Left";
+            case 12: return "Bottom Center";
+            case 13: return "Bottom Right";
+            case 14: return "Bottom Far-Right";
+            default: return slot.ToString();
+        }
+    }
+
     private static RngOption[] RumActionOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string[]> pick) {
         try {
             LevelProperties.RumRunners.State state = RumState(mode);
@@ -5414,13 +5490,13 @@ internal static class RngSpots {
             for (int i = 0; i < labels.Length; i++) {
                 switch (entries[i]) {
                     case "B":
-                        labels[i] = "Bouncing";
+                        labels[i] = "Caterpillar";
                         break;
                     case "G":
                         labels[i] = "Grubs";
                         break;
                     case "M":
-                        labels[i] = "Mine";
+                        labels[i] = "Mines";
                         break;
                     case "N":
                         labels[i] = "None";
@@ -5429,6 +5505,27 @@ internal static class RngSpots {
                         labels[i] = entries[i];
                         break;
                 }
+            }
+            return NamedOptions(labels);
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] RumPercentOptions(Level.Mode mode, Func<LevelProperties.RumRunners.State, string> pick) {
+        try {
+            LevelProperties.RumRunners.State state = RumState(mode);
+            string value = state == null ? null : pick(state);
+            if (string.IsNullOrEmpty(value)) {
+                return new RngOption[0];
+            }
+            string[] entries = value.Split(new[] { ',' });
+            string[] labels = new string[entries.Length];
+            for (int i = 0; i < entries.Length; i++) {
+                float parsed;
+                labels[i] = float.TryParse(entries[i], NumberStyles.Float, CultureInfo.InvariantCulture, out parsed)
+                    ? (parsed * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%"
+                    : entries[i];
             }
             return NamedOptions(labels);
         } catch (Exception) {
@@ -5454,10 +5551,38 @@ internal static class RngSpots {
             if (state == null) {
                 return new RngOption[0];
             }
-            return NamedOptions(pick(state));
+            string[] rows = pick(state);
+            string[] labels = new string[rows.Length];
+            for (int i = 0; i < rows.Length; i++) {
+                string[] actions = rows[i].Split(new[] { ',' });
+                for (int j = 0; j < actions.Length; j++) {
+                    actions[j] = RumSnoutActionLabel(actions[j].Trim());
+                }
+                labels[i] = string.Join(" / ", actions);
+            }
+            return NamedOptions(labels);
         } catch (Exception) {
         }
         return new RngOption[0];
+    }
+
+    private static string RumSnoutActionLabel(string action) {
+        switch (action) {
+            case "Q":
+                return "Quick";
+            case "LQ":
+                return "Quick (Long Intro)";
+            case "F":
+                return "Fake-Out";
+            case "LF":
+                return "Fade-Out (Long Intro)";
+            case "T":
+                return "Tongue";
+            case "LT":
+                return "Tongue (Long Intro)";
+            default:
+                return action;
+        }
     }
 
     // Chef Saltbaker ----------------------------------------------------------

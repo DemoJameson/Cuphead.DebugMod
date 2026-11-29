@@ -282,6 +282,15 @@ For every boss/setting:
 - Coin count and Can-phase bean speed are independent per-event rolls; the remaining approved delay/height/speed values are per-event Floats.
 - Sausage-train count, gap, and link-type controls are intentionally omitted. Link selection depends on the previous type and remaining train length, so it requires a state-aware planner.
 
+### Moonshine Mob
+
+- Spider startup uses a prefix on the non-iterator `RumRunnersLevelSpider.OnIntroEnd`; it copies the original startup, starts wholesale replacements for `introExit` and `run_cr`, and returns `false`. Do not add iterator IL redirects or reflection for this path.
+- Preserve all five vanilla `PatternString` constructor rolls and walk the controllable cycles locally from their vanilla cursors. Spider position and action-position cycles are consumed once during the intro pass and again on the first re-entry, so configured starts compensate for two pops; spider action compensates for one.
+- Spider Position exposes the full flattened position cycle. Its scene array is bottom-to-top: `0` = Bottom, `1` = Middle, `2` = Top. Caterpillar cannot use Top; vanilla rerolls a Top cycle entry to Middle or Bottom.
+- Spider Action Position applies only to Mines and Grubs. Caterpillar uses its own fixed position and ignores this setting.
+- Mine Placement is a row-only StartPool control. Vanilla discards the initial sub-index at the start of each mine wave, so only the row selection is meaningful. Rows display their ordered mine slots as separate text columns using full names such as `Top Far-Left`, `Middle Center`, and `Bottom Right`.
+- Snout action labels are `Q` → Quick, `LQ` → Quick (Long Intro), `F` → Fake-Out, `LF` → Fade-Out (Long Intro), `T` → Tongue, and `LT` → Tongue (Long Intro). Rows are displayed with ` / ` separators. A trailing `T`/`LT` marks the forced final tongue attack and its intro length rather than a separate ordinary attack.
+
 ### DLC
 
 - Glumstone, Mortimer, Howling Aces, Moonshine Mob, and Chef Saltbaker code is gated with `#if v1_3`.
