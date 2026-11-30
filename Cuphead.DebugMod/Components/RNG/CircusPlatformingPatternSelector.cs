@@ -5,8 +5,8 @@ namespace BepInEx.CupheadDebugMod.Components.RNG;
 
 // All values come from RngState, which passes vanilla results through untouched and only
 // resolves configured spots (see Rng/RngSpots.cs for the catalog). Funfair Fever is a
-// run 'n gun, so it always runs on Normal, and there is exactly one cannon and one
-// hotdog in the stage - each rolls all of its start positions once at Start.
+// run 'n gun, so it always runs on Normal. The cannon, hotdog and balloon spawners
+// roll their start positions once at Start.
 [HarmonyPatch]
 internal class CircusPlatformingPatternSelector : PluginComponent {
 
@@ -26,6 +26,37 @@ internal class CircusPlatformingPatternSelector : PluginComponent {
         __instance.pinkIndex = RngState.Index(
             RngSpots.FunfairCannonColorStart, Level.Mode.Normal,
             __instance.pinkIndex, __instance.pinkSplits.Length, false);
+    }
+
+    // Balloon spawners roll delay, height, side and color starts directly in Start. Side is
+    // fixed to R in every shipped spawner, so only the three meaningful cycles are exposed.
+    [HarmonyPatch(typeof(CircusPlatformingLevelBalloonSpawner), nameof(CircusPlatformingLevelBalloonSpawner.Start))]
+    [HarmonyPostfix]
+    public static void BalloonStartManipulator(ref CircusPlatformingLevelBalloonSpawner __instance) {
+        bool fairground = RngSpots.FunfairBalloonIsFairground(__instance);
+#if v1_0 || v1_1
+        if (fairground) {
+            __instance.delayIndex = RngState.Index(
+                RngSpots.FunfairFairgroundBalloonDelayStart, Level.Mode.Normal,
+                __instance.delayIndex, __instance.spawnDelayString.Split(new[] { ',' }).Length, false);
+            __instance.posIndex = RngState.Index(
+                RngSpots.FunfairFairgroundBalloonHeightStart, Level.Mode.Normal,
+                __instance.posIndex, __instance.spawnPositionString.Split(new[] { ',' }).Length, false);
+            __instance.pinkIndex = RngState.Index(
+                RngSpots.FunfairFairgroundBalloonColorStart, Level.Mode.Normal,
+                __instance.pinkIndex, __instance.pinkString.Split(new[] { ',' }).Length, false);
+            return;
+        }
+#endif
+        __instance.delayIndex = RngState.Index(
+            RngSpots.FunfairBalloonDelayStart, Level.Mode.Normal,
+            __instance.delayIndex, __instance.spawnDelayString.Split(new[] { ',' }).Length, false);
+        __instance.posIndex = RngState.Index(
+            RngSpots.FunfairBalloonHeightStart, Level.Mode.Normal,
+            __instance.posIndex, __instance.spawnPositionString.Split(new[] { ',' }).Length, false);
+        __instance.pinkIndex = RngState.Index(
+            RngSpots.FunfairBalloonColorStart, Level.Mode.Normal,
+            __instance.pinkIndex, __instance.pinkString.Split(new[] { ',' }).Length, false);
     }
 
     // The hotdog rolls spawn, condiment, side and shot-delay starts directly in Start

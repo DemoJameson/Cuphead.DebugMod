@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using UnityEngine;
 
 namespace BepInEx.CupheadDebugMod.Rng;
 
@@ -441,6 +442,14 @@ internal static class RngSpots {
     public const string FunfairHotdogCondimentStart = "FunfairFever/Hotdog/CondimentStart";
     public const string FunfairHotdogSideStart = "FunfairFever/Hotdog/SideStart";
     public const string FunfairHotdogDelayStart = "FunfairFever/Hotdog/DelayStart";
+    public const string FunfairBalloonDelayStart = "FunfairFever/BalloonTrampoline/DelayStart";
+    public const string FunfairBalloonHeightStart = "FunfairFever/BalloonTrampoline/HeightStart";
+    public const string FunfairBalloonColorStart = "FunfairFever/BalloonTrampoline/ColorStart";
+#if v1_0 || v1_1
+    public const string FunfairFairgroundBalloonDelayStart = "FunfairFever/BalloonFairground/DelayStart";
+    public const string FunfairFairgroundBalloonHeightStart = "FunfairFever/BalloonFairground/HeightStart";
+    public const string FunfairFairgroundBalloonColorStart = "FunfairFever/BalloonFairground/ColorStart";
+#endif
 
     // Wally Warbles (plane fight; the state lists differ per difficulty, so the pattern
     // spots are per-difficulty)
@@ -1131,7 +1140,39 @@ internal static class RngSpots {
             FunfairHotdogDelayStart, "Hotdog", "Hotdog Condiment Delay", RngShape.StartPool, false, false,
             mode => FunfairHotdogDelayOptions(),
             "The starting entry of the hotdog's condiment delay cycle (beats between condiments)."
+        ),
+        new RngSpot(
+            FunfairBalloonDelayStart, "Trampoline Tent Balloons", "Balloon Delay Start", RngShape.StartPool, false, false,
+            mode => FunfairBalloonDelayOptions(false),
+            "The starting entry of the trampoline-tent balloon delay cycle; this controls the delay after the first balloon."
+        ),
+        new RngSpot(
+            FunfairBalloonHeightStart, "Trampoline Tent Balloons", "Balloon Height Start", RngShape.StartPool, false, false,
+            mode => FunfairBalloonHeightOptions(false),
+            "The starting entry of the trampoline-tent balloon height cycle; each value is an offset from the camera center."
+        ),
+        new RngSpot(
+            FunfairBalloonColorStart, "Trampoline Tent Balloons", "Balloon Color Start", RngShape.StartPool, false, false,
+            mode => FunfairBalloonColorOptions(false),
+            "The starting entry of the trampoline-tent balloon color cycle; pink balloons are parryable."
         )
+#if v1_0 || v1_1
+        , new RngSpot(
+            FunfairFairgroundBalloonDelayStart, "Fairground Balloons", "Balloon Delay Start", RngShape.StartPool, false, false,
+            mode => FunfairBalloonDelayOptions(true),
+            "The starting entry of the fairground balloon delay cycle; this controls the delay after the first balloon."
+        ),
+        new RngSpot(
+            FunfairFairgroundBalloonHeightStart, "Fairground Balloons", "Balloon Height Start", RngShape.StartPool, false, false,
+            mode => FunfairBalloonHeightOptions(true),
+            "The starting entry of the fairground balloon height cycle; each value is an offset from the camera center."
+        ),
+        new RngSpot(
+            FunfairFairgroundBalloonColorStart, "Fairground Balloons", "Balloon Color Start", RngShape.StartPool, false, false,
+            mode => FunfairBalloonColorOptions(true),
+            "The starting entry of the fairground balloon color cycle; pink balloons are parryable."
+        )
+#endif
     };
 
     public static readonly RngSpot[] FlyingBird = {
@@ -2873,7 +2914,7 @@ internal static class RngSpots {
     }
 
     // ------------------------------------------------------------------
-    // Funfair Fever option enumeration. The cannon and hotdog pattern
+    // Funfair Fever option enumeration. The cannon, hotdog and balloon pattern
     // strings are serialized in the scene, so they are read from the live
     // instances when the menu is opened in-level; the fallbacks are the
     // shipped values.
@@ -2884,6 +2925,14 @@ internal static class RngSpots {
     private const string FunfairHotdogCondimentFallback = "R,M,K,M,K,R,M";
     private const string FunfairHotdogSideFallback = "L,R,L,L,R,L,R,R";
     private const string FunfairHotdogDelayFallback = "3,4,5,3,4,6,3,5,3,3,4,5,3,6,4";
+    private const string FunfairTrampolineBalloonDelayFallback = "2.8,2.6,2.7,2.4,2.8,2.5,2.4";
+    private const string FunfairTrampolineBalloonHeightFallback = "100,40,-100,50,-125,130,70,-70,110,-90,0";
+    private const string FunfairTrampolineBalloonColorFallback = "B,G,B,P,G,B,P";
+#if v1_0 || v1_1
+    private const string FunfairFairgroundBalloonDelayFallback = "10,15";
+    private const string FunfairFairgroundBalloonHeightFallback = "0,50,0,-50";
+    private const string FunfairFairgroundBalloonColorFallback = "B,G,B,G,P,G,B,G";
+#endif
 
     /// <summary>One option per entry of the cannon's color cycle.</summary>
     private static RngOption[] FunfairCannonColorOptions() {
@@ -2958,6 +3007,78 @@ internal static class RngSpots {
             options[i] = new RngOption(entries[i].Trim(), i);
         }
         return options;
+    }
+
+    private static RngOption[] FunfairBalloonDelayOptions(bool fairground) {
+#if v1_0 || v1_1
+        string fallback = fairground ? FunfairFairgroundBalloonDelayFallback : FunfairTrampolineBalloonDelayFallback;
+#else
+        string fallback = FunfairTrampolineBalloonDelayFallback;
+#endif
+        string[] entries = FunfairBalloonLiveString(fairground, s => s.spawnDelayString, fallback).Split(new[] { ',' });
+        RngOption[] options = new RngOption[entries.Length];
+        for (int i = 0; i < entries.Length; i++) {
+            options[i] = new RngOption(entries[i].Trim() + "s", i);
+        }
+        return options;
+    }
+
+    private static RngOption[] FunfairBalloonHeightOptions(bool fairground) {
+#if v1_0 || v1_1
+        string fallback = fairground ? FunfairFairgroundBalloonHeightFallback : FunfairTrampolineBalloonHeightFallback;
+#else
+        string fallback = FunfairTrampolineBalloonHeightFallback;
+#endif
+        string[] entries = FunfairBalloonLiveString(fairground, s => s.spawnPositionString, fallback).Split(new[] { ',' });
+        RngOption[] options = new RngOption[entries.Length];
+        for (int i = 0; i < entries.Length; i++) {
+            options[i] = new RngOption(entries[i].Trim(), i);
+        }
+        return options;
+    }
+
+    private static RngOption[] FunfairBalloonColorOptions(bool fairground) {
+#if v1_0 || v1_1
+        string fallback = fairground ? FunfairFairgroundBalloonColorFallback : FunfairTrampolineBalloonColorFallback;
+#else
+        string fallback = FunfairTrampolineBalloonColorFallback;
+#endif
+        string[] entries = FunfairBalloonLiveString(fairground, s => s.pinkString, fallback).Split(new[] { ',' });
+        RngOption[] options = new RngOption[entries.Length];
+        for (int i = 0; i < entries.Length; i++) {
+            string color = entries[i].Trim();
+            options[i] = new RngOption(color == "P" ? "Pink" : color == "G" ? "Green" : "Blue", i);
+        }
+        return options;
+    }
+
+    private static string FunfairBalloonLiveString(bool fairground,
+        Func<CircusPlatformingLevelBalloonSpawner, string> field, string fallback) {
+        try {
+            foreach (CircusPlatformingLevelBalloonSpawner spawner in
+                UnityEngine.Object.FindObjectsOfType<CircusPlatformingLevelBalloonSpawner>()) {
+                if (FunfairBalloonIsFairground(spawner) != fairground) {
+                    continue;
+                }
+                string value = field(spawner);
+                if (!string.IsNullOrEmpty(value)) {
+                    return value;
+                }
+            }
+        } catch (Exception) {
+        }
+        return fallback;
+    }
+
+    internal static bool FunfairBalloonIsFairground(CircusPlatformingLevelBalloonSpawner spawner) {
+        Transform current = spawner.transform;
+        while (current != null) {
+            if (current.name == "Fairground") {
+                return true;
+            }
+            current = current.parent;
+        }
+        return false;
     }
 
     private static string FunfairCannonPinkString() {
