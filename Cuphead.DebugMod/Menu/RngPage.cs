@@ -650,7 +650,7 @@ internal sealed class RngPage {
 
     private float AddSpotCard(float y, RngSpot spot, RngOption[] options) {
         Level.Mode mode = EffectiveMode;
-        return BuildSpotEditor(y, spot, options, spot.Id,
+        return BuildSpotEditor(content, y, spot, options, spot.Id,
             s => new PatternCard.SpotBinding(s, mode),
             s => new SpotIntBackend(s, mode),
             s => new SpotFloatBackend(s, mode));
@@ -658,7 +658,7 @@ internal sealed class RngPage {
 
     /// <summary>Builds any spot editor against either the simple profile or a form.
     /// Adding a new editor shape is a single change here and immediately works in both modes.</summary>
-    private float BuildSpotEditor(float y, RngSpot spot, RngOption[] options, string expansionKey,
+    private float BuildSpotEditor(RectTransform content, float y, RngSpot spot, RngOption[] options, string expansionKey,
         Func<RngSpot, PatternCard.Binding> binding,
         Func<RngSpot, IntSequenceBackend> intBackend,
         Func<RngSpot, FloatSequenceBackend> floatBackend) {
@@ -1611,8 +1611,13 @@ internal sealed class RngPage {
             for (int i = 0; i < set.Forms.Count; i++) {
                 localY = BuildFormRow(rowsRect, set, i, localY);
             }
+            bool assignmentsStarted = false;
             for (int i = 0; i < set.Forms.Count; i++) {
                 if (page.expandedForms.Contains(setKey + ":" + i)) {
+                    if (!assignmentsStarted) {
+                        localY += RngCardUi.Gap;
+                        assignmentsStarted = true;
+                    }
                     localY = BuildAssignments(rowsRect, set, i, localY);
                 }
             }
@@ -1630,7 +1635,7 @@ internal sealed class RngPage {
 
         private float BuildStrip(RectTransform content, RngFormSet set, bool hasForms, float y) {
             GameObject strip = Ui.Row(content, "FormsStrip_" + setKey, MenuTheme.CardBg, y, 50f);
-            Ui.RowLabel(strip, "Forms", MenuTheme.FontSizeLabel, MenuTheme.Text, MenuTheme.Padding, 250f);
+            Text formsLabel = Ui.RowLabel(strip, "Forms", MenuTheme.FontSizeLabel, MenuTheme.Text, MenuTheme.Padding, 250f);
 
             bool setOn = set != null && set.Enabled;
             UiCheck toggle = UiCheck.Create(strip.transform, "Toggle", MenuTheme.CheckSize, setOn, on => {
@@ -1650,7 +1655,7 @@ internal sealed class RngPage {
                 }
                 page.Refresh();
             });
-            Ui.PlaceLeft(toggle.Root, MenuTheme.Padding + 62f);
+            Ui.PlaceLeft(toggle.Root, MenuTheme.Padding + formsLabel.preferredWidth + 16f);
 
             float right = MenuTheme.Padding;
             if (hasForms) {
@@ -1840,7 +1845,7 @@ internal sealed class RngPage {
                 }
 
                 string expansionKey = "form:" + setKey + ":" + formIndex + ":" + spot.Id;
-                y = page.BuildSpotEditor(y, spot, options, expansionKey,
+                y = page.BuildSpotEditor(content, y, spot, options, expansionKey,
                     s => new PatternCard.FormBinding(stageId, mode, formIndex, s),
                     s => new FormIntBackend(stageId, mode, formIndex, s),
                     s => new FormFloatBackend(stageId, mode, formIndex, s));
