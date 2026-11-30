@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Reflection;
 using BepInEx.CupheadDebugMod.Config;
+using BepInEx.CupheadDebugMod.Menu;
 using HarmonyLib;
 using MonoMod.Cil;
 using UnityEngine;
@@ -25,6 +26,7 @@ public class Misc : PluginComponent {
     private static float quickRestartSfxVolume;
     private static readonly FieldInfo SceneLoaderLoadingField = AccessTools.Field(typeof(SceneLoader), "currentlyLoading");
     private static readonly FieldInfo SceneLoaderDoneLoadingField = AccessTools.Field(typeof(SceneLoader), "doneLoadingSceneAsync");
+    private static readonly FieldInfo CupheadDidFullInitField = AccessTools.Field(typeof(Cuphead), "didFullInit");
     private Action keyUpdateHandler;
 
     private void Awake() {
@@ -105,6 +107,16 @@ public class Misc : PluginComponent {
         if (keyUpdateHandler != null) {
             Settings.OnKeyUpdate -= keyUpdateHandler;
         }
+    }
+
+    [HarmonyPatch(typeof(Cuphead), "Update")]
+    [HarmonyPrefix]
+    private static bool ReplaceCupheadUpdate() {
+        if ((bool)CupheadDidFullInitField.GetValue(null)) {
+            PlayerManager.Update();
+        }
+        Cursor.visible = !Screen.fullScreen || DebugMenuRoot.MenuIsOpen();
+        return false;
     }
 
 #if v1_3

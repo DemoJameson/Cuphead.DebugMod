@@ -89,8 +89,8 @@ public class LoopLastScene : PluginComponent {
 
     [HarmonyPatch(typeof(SceneLoader), "LoadDicePalaceLevel")]
     [HarmonyPrefix]
-    private static bool LoadDicePalaceLevelPrefix(DicePalaceLevels level) {
-        Levels target = LevelProperties.GetDicePalaceLevel(level);
+    private static bool LoadDicePalaceLevelPrefix(DicePalaceLevels dicePalaceLevel) {
+        Levels target = LevelProperties.GetDicePalaceLevel(dicePalaceLevel);
         Scenes activeScene;
         if (!ShouldLoop(SceneFromName(LevelProperties.GetLevelScene(target)), out activeScene)) {
             return true;
