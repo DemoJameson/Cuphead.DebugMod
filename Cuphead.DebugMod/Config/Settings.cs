@@ -18,7 +18,7 @@ public class Settings : PluginComponent {
     public static ConfigEntry<bool> PauseGameWhileMenuOpen;
     public static ConfigEntry<bool> SkipTitleScreen;
     public static ConfigEntry<LobberCritSettings> GuaranteeLobberExCrit;
-    public static ConfigEntry<KeyboardShortcut> InvincibilityOneFight;
+    public static ConfigEntry<KeyboardShortcut> Invincibility;
     public static ConfigEntry<KeyboardShortcut> Gain5ExCards;
     public static ConfigEntry<KeyboardShortcut> Gain1ExCard;
     public static ConfigEntry<KeyboardShortcut> ReduceCurrency;
@@ -100,7 +100,8 @@ public class Settings : PluginComponent {
         X10Damage = config.Bind("Misc", "Toggle Damage Multiplier", new KeyboardShortcut(KeyCode.Alpha4), --order);
         DamageMultiplier = config.Bind("Misc", "Damage Multiplier", 10f, --order, browsable: false);
         NoDamage = config.Bind("Misc", "No Damage", new KeyboardShortcut(KeyCode.Alpha6), --order);
-        InvincibilityOneFight = config.Bind("Misc", "Invincibility One Fight", new KeyboardShortcut(KeyCode.Alpha5), --order);
+        ConfigEntry<KeyboardShortcut> legacyInvincibilityOneFight = config.Bind("Misc", "Invincibility One Fight", new KeyboardShortcut(KeyCode.Alpha5), --order, browsable: false);
+        Invincibility = config.Bind("Misc", "Invincibility", legacyInvincibilityOneFight.Value, --order);
         ToggleFrameCounter = config.Bind("Misc", "Toggle FrameCounter", new KeyboardShortcut(KeyCode.F4), --order);
         SwapBetweenFrameLimit = config.Bind("Misc", "Swap Between Frame Limit", new KeyboardShortcut(KeyCode.F5), --order);
         FastForward = config.Bind("Misc", "Fast Forward", new KeyboardShortcut(KeyCode.F6), --order);

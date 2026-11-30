@@ -16,6 +16,7 @@ namespace BepInEx.CupheadDebugMod.Components;
 [HarmonyPatch]
 public class Misc : PluginComponent {
     private static bool damageMultiplierEnabled;
+    private static bool invincibilityEnabled;
     private static bool quickRestartPending;
     private static bool sceneFadeComplete;
     private static Levels? pendingQuickRestartLevel;
@@ -75,7 +76,7 @@ public class Misc : PluginComponent {
                     FramerateCounter.SHOW = !FramerateCounter.SHOW;
                 }
 
-                if (Settings.InvincibilityOneFight.IsDownEx()) {
+                if (Settings.Invincibility.IsDownEx()) {
                     ToggleInvincibility();
                 }
 
@@ -278,11 +279,22 @@ public class Misc : PluginComponent {
     }
 
     private static void ToggleInvincibility() {
-        PlayerStatsManager.DebugToggleInvincible();
-        if (PlayerStatsManager.DebugInvincible) {
-            Toast.Show("Enable Invincibility in One Fight");
+        invincibilityEnabled = !invincibilityEnabled;
+        if (PlayerStatsManager.DebugInvincible != invincibilityEnabled) {
+            PlayerStatsManager.DebugToggleInvincible();
+        }
+        if (invincibilityEnabled) {
+            Toast.Show("Enable Invincibility");
         } else {
             Toast.Show("Disable Invincibility");
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStatsManager), "OnAwake")]
+    [HarmonyPostfix]
+    private static void ApplyPersistentInvincibility() {
+        if (invincibilityEnabled && !PlayerStatsManager.DebugInvincible) {
+            PlayerStatsManager.DebugToggleInvincible();
         }
     }
 
