@@ -92,13 +92,13 @@ internal static class UiIcons {
     }
 
     private static bool IsTriangleUp(int x, int y) {
-        // apex at top center, base at bottom; y counts from top
-        float halfWidth = (y + 1) * 0.5f;
+        // apex at top center, base at bottom; y counts from bottom
+        float halfWidth = (12 - y) * 0.5f;
         return Mathf.Abs(x - 5.5f) <= halfWidth;
     }
 
     private static bool IsTriangleDown(int x, int y) {
-        float halfWidth = (12 - y) * 0.5f;
+        float halfWidth = (y + 1) * 0.5f;
         return Mathf.Abs(x - 5.5f) <= halfWidth;
     }
 
