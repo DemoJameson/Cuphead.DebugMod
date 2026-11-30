@@ -693,7 +693,7 @@ internal sealed class RngPage {
         }
         IntSequenceBackend sequenceBackend = SupportsSequences(spot, mode) ? intBackend(spot) : null;
         PatternCard patternCard = new PatternCard(this, spot, options, mode,
-            spot.Shape == RngShape.StartPool, binding(spot), sequenceBackend, expansionKey);
+            binding(spot), sequenceBackend, expansionKey);
         return patternCard.Build(content, y);
     }
 
@@ -702,32 +702,6 @@ internal sealed class RngPage {
             return false;
         }
         return spot.PerEvent && spot.Shape == RngShape.Choice;
-    }
-
-    private static string PreviewCycle(RngOption[] options, int selected) {
-        if (options == null || options.Length == 0) {
-            return "-";
-        }
-        string result;
-        if (selected >= 0) {
-            result = "starts at " + options[selected].Label;
-            int shown = 0;
-            for (int k = 1; k < options.Length && shown < 5; k++) {
-                result += " - " + options[(selected + k) % options.Length].Label;
-                shown++;
-            }
-        } else {
-            result = "cycle: " + options[0].Label;
-            int shown = 0;
-            for (int k = 1; k < options.Length && shown < 5; k++) {
-                result += " - " + options[k].Label;
-                shown++;
-            }
-        }
-        if (options.Length > 6) {
-            result += " - ...";
-        }
-        return result;
     }
 
     // ------------------------------------------------------------------
@@ -744,7 +718,6 @@ internal sealed class RngPage {
         private readonly RngSpot spot;
         private readonly RngOption[] options;
         private readonly Level.Mode mode;
-        private readonly bool showPreview;
         private readonly Binding binding;
         private readonly string expansionKey;
         private readonly IntSequenceBackend sequenceBackend;
@@ -829,12 +802,11 @@ internal sealed class RngPage {
             }
         }
 
-        public PatternCard(RngPage page, RngSpot spot, RngOption[] options, Level.Mode mode, bool showPreview, Binding binding, IntSequenceBackend sequenceBackend, string expansionKey) {
+        public PatternCard(RngPage page, RngSpot spot, RngOption[] options, Level.Mode mode, Binding binding, IntSequenceBackend sequenceBackend, string expansionKey) {
             this.page = page;
             this.spot = spot;
             this.options = options;
             this.mode = mode;
-            this.showPreview = showPreview;
             this.binding = binding;
             this.sequenceBackend = sequenceBackend;
             this.expansionKey = expansionKey;
@@ -1004,12 +976,6 @@ internal sealed class RngPage {
             int selected = binding.Selected();
             if (selected >= options.Length) {
                 selected = options.Length - 1;
-            }
-
-            if (showPreview) {
-                GameObject previewRow = Ui.Row(content, "Card_" + expansionKey + "_Preview", MenuTheme.CardBg, y, 28f);
-                Ui.RowLabel(previewRow, PreviewCycle(options, selected), MenuTheme.FontSizeSmall, MenuTheme.TextDim, 40f, 0f);
-                y += 28f;
             }
 
             if (!isConfigured) {
