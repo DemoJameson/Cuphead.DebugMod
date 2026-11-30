@@ -112,11 +112,23 @@ public class Misc : PluginComponent {
     [HarmonyPatch(typeof(Cuphead), "Update")]
     [HarmonyPrefix]
     private static bool ReplaceCupheadUpdate() {
-        if ((bool)CupheadDidFullInitField.GetValue(null)) {
+        if ((bool)CupheadDidFullInitField.GetValue(null) && !DebugMenuRoot.MenuIsOpen()) {
             PlayerManager.Update();
         }
         Cursor.visible = !Screen.fullScreen || DebugMenuRoot.MenuIsOpen();
         return false;
+    }
+
+    [HarmonyPatch(typeof(AudioManager), "Play", new[] { typeof(string) })]
+    [HarmonyPrefix]
+    private static bool SuppressLatePlayerOneJoinSound(string key) {
+        return key != "player_spawn" || !PlayerData.inGame || PlayerManager.Multiplayer;
+    }
+
+    [HarmonyPatch(typeof(LevelNewPlayerGUI), nameof(LevelNewPlayerGUI.Init))]
+    [HarmonyPrefix]
+    private static bool ShowPlayerTwoJoinSplash() {
+        return PlayerManager.Multiplayer;
     }
 
 #if v1_3

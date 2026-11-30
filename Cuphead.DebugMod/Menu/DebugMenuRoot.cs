@@ -617,6 +617,20 @@ public class DebugMenuRoot : PluginComponent {
         }
     }
 
+    private static void PrepareDirectStageLoad() {
+        PlayerData.inGame = true;
+        PlayerManager.SetPlayerCanJoin(PlayerId.PlayerOne, true, false);
+        PlayerManager.SetPlayerCanSwitch(PlayerId.PlayerOne, false);
+        PlayerManager.ClearJoinPrompt();
+        if (StartScreenAudio.Instance != null) {
+            UnityEngine.Object.Destroy(StartScreenAudio.Instance.gameObject);
+        }
+        Level.ResetPreviousLevelInfo();
+#if v1_3
+        DLCManager.RefreshDLC();
+#endif
+    }
+
     private void LoadStage(string stageId, Level.Mode mode, StageLoadOptions options) {
         StageDefinition stage;
         if (!StageCatalog.TryGet(stageId, out stage)) {
@@ -672,6 +686,7 @@ public class DebugMenuRoot : PluginComponent {
             WinScreenLoadOverride.Clear();
         }
 
+        PrepareDirectStageLoad();
         Close();
         if (stage.DicePalace && sameScene && stage.GameLevel.HasValue) {
             LoopLastScene.RunUnlooped(() => DicePalaceLoadOptions.LoadWithRetryTiming(stage.GameLevel.Value));
