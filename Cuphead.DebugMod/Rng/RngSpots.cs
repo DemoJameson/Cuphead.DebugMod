@@ -1368,12 +1368,12 @@ internal static class RngSpots {
         new RngSpot(
             SallyJumpType, "Phase 1", "Jump Type", RngShape.StartPool, true, true,
             mode => SallyJumpTypeOptions(mode),
-            "The jump type of Sally's first jump (dive kick or double jump); she then walks the type cycle with every further jump."
+            "The jump type of Sally's first jump (dive kick or double jump); she then walks the type cycle with every further jump. Phase 2 uses a different list that isn't random at all."
         ),
         new RngSpot(
             SallyJumpCount, "Phase 1", "Jump Count", RngShape.StartPool, true, true,
             mode => SallyJumpCountOptions(mode),
-            "How many jumps Sally's first volley lasts; she then walks the count cycle with every further volley."
+            "How many jumps Sally's first volley lasts; she then walks the count cycle with every further volley. This list continues off into phase 2."
         ),
         new RngSpot(
             SallyTeleportOffset, "Phase 1", "Teleport Offset", RngShape.StartPool, true, false,
