@@ -920,7 +920,7 @@ internal sealed class RngPage {
                     }
                 }
             } else {
-                y = BuildRadioBody(content, isConfigured, y);
+                y = BuildRadioBody(content, y);
             }
 
             return y + Gap;
@@ -1039,16 +1039,10 @@ internal sealed class RngPage {
         /// <summary>The start-position editor: options as radio rows - selecting one pins
         /// it, unselecting goes back to random. Display-only rows (not selectable) render
         /// grayed out.</summary>
-        private float BuildRadioBody(RectTransform content, bool isConfigured, float y) {
+        private float BuildRadioBody(RectTransform content, float y) {
             int selected = binding.Selected();
             if (selected >= options.Length) {
                 selected = options.Length - 1;
-            }
-
-            if (!isConfigured) {
-                GameObject randomRow = Ui.Row(content, "Card_" + expansionKey + "_RandomNote", MenuTheme.RowBg, y, 28f);
-                Ui.RowLabel(randomRow, "Random - the game picks naturally", MenuTheme.FontSizeSmall, MenuTheme.TextDim, 40f, 0f);
-                y += 28f;
             }
 
             y = RngCardUi.AddRadioOptions(content, expansionKey, options, selected, picked => {
