@@ -40,6 +40,7 @@ internal sealed class GlobalSettingsPage {
         y = AddToggle(y, "MuteInBackground", MuteInBackground, "Mute In Background");
         y = AddToggle(y, "RunInBackground", RunInBackground, "Run In Background");
         y = AddToggle(y, "IgnoreInputWhenLoseFocus", IgnoreInputWhenLoseFocus, "Ignore Input When Lose Focus");
+        y = AddToggle(y, "PauseGameWhileMenuOpen", PauseGameWhileMenuOpen, "Pause Game While Menu Is Open");
         y = AddToggle(y, "SkipTitleScreen", SkipTitleScreen, "Skip Title Screen");
 
         y = AddSection(y, "Gameplay");

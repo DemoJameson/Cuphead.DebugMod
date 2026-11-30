@@ -14,9 +14,11 @@ namespace BepInEx.CupheadDebugMod.Menu;
 /// hotkey. Existing IMGUI overlays (Info HUD, toasts) are unaffected.
 /// </summary>
 public class DebugMenuRoot : PluginComponent {
+    private static DebugMenuRoot activeRoot;
     private GameObject root;
     private Canvas menuCanvas;
     public bool IsOpen => open;
+    public static bool MenuIsOpen() => activeRoot != null && activeRoot.open;
     private RectTransform windowRect;
     private Rect lastPaintedRect;
     private RngPage page;
@@ -29,6 +31,8 @@ public class DebugMenuRoot : PluginComponent {
     private GameObject profileGo;
     private Button copyToCustomButton;
     private bool open;
+    private bool menuPausedTimeScale;
+    private float timeScaleBeforeMenu = 1f;
     private bool prevCursorVisible;
     private CursorLockMode prevCursorLock;
     private RewiredStandaloneInputModule rewiredModule;
@@ -52,7 +56,7 @@ public class DebugMenuRoot : PluginComponent {
     }
 
     private void Awake() {
-        Settings.OnKeyUpdate += OnKeyUpdate;
+        activeRoot = this;
         HookHelper.ActiveSceneChanged(() => {
             if (open) {
                 EnableMouseInput();
@@ -61,25 +65,17 @@ public class DebugMenuRoot : PluginComponent {
     }
 
     private void OnDestroy() {
-        Settings.OnKeyUpdate -= OnKeyUpdate;
-    }
-
-    private void OnKeyUpdate() {
-        if (Settings.RngMenu.IsDownEx()) {
-            if (open) {
-                Close();
-            } else {
-                Open();
-            }
-            return;
+        if (activeRoot == this) {
+            activeRoot = null;
         }
-
-        if (open && Input.GetKeyDown(KeyCode.Escape)) {
-            Close();
+        if (menuPausedTimeScale) {
+            Time.timeScale = timeScaleBeforeMenu;
+            menuPausedTimeScale = false;
         }
     }
 
     private void Open() {
+        ApplyMenuTimeScale();
         RngProfiles.Initialize();
         EnsureUi();
         prevCursorVisible = Cursor.visible;
@@ -93,10 +89,15 @@ public class DebugMenuRoot : PluginComponent {
         root.SetActive(true);
         page.Refresh();
         open = true;
+        ApplyMenuTimeScale();
     }
 
     private void Close() {
         open = false;
+        if (menuPausedTimeScale) {
+            Time.timeScale = timeScaleBeforeMenu;
+            menuPausedTimeScale = false;
+        }
         UiTextEdit.Cancel();
         UiPasteBox.Cancel();
         UiTooltip.Hide();
@@ -109,15 +110,47 @@ public class DebugMenuRoot : PluginComponent {
     }
 
     private void Update() {
+        if (Settings.RngMenu.IsDownEx()) {
+            if (open) {
+                Close();
+            } else {
+                Open();
+            }
+            return;
+        }
+        if (open && Input.GetKeyDown(KeyCode.Escape)) {
+            Close();
+            return;
+        }
         if (!open) {
             return;
         }
+        ApplyMenuTimeScale();
         UiTextEdit.Tick();
         UiPasteBox.Tick();
         UiCaret.Tick();
         UiSliderField.Tick();
         TickSidebarScroll();
         UpdateCanvasScale();
+    }
+
+    private void LateUpdate() {
+        if (open) {
+            ApplyMenuTimeScale();
+        }
+    }
+
+    private void ApplyMenuTimeScale() {
+        if (Settings.PauseGameWhileMenuOpen.Value) {
+            if (!menuPausedTimeScale) {
+                timeScaleBeforeMenu = Time.timeScale;
+                menuPausedTimeScale = true;
+            }
+            Time.timeScale = 0f;
+        } else if (menuPausedTimeScale) {
+            Time.timeScale = timeScaleBeforeMenu;
+            menuPausedTimeScale = false;
+        }
     }
 
     /// <summary>

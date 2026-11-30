@@ -1,5 +1,6 @@
 ﻿using System;
 using BepInEx.Configuration;
+using BepInEx.CupheadDebugMod.Menu;
 using UnityEngine;
 using static BepInEx.CupheadDebugMod.Config.SettingsEnums;
 
@@ -14,6 +15,7 @@ public class Settings : PluginComponent {
     public static ConfigEntry<bool> MuteInBackground;
     public static ConfigEntry<bool> RunInBackground;
     public static ConfigEntry<bool> IgnoreInputWhenLoseFocus;
+    public static ConfigEntry<bool> PauseGameWhileMenuOpen;
     public static ConfigEntry<bool> SkipTitleScreen;
     public static ConfigEntry<LobberCritSettings> GuaranteeLobberExCrit;
     public static ConfigEntry<KeyboardShortcut> InvincibilityOneFight;
@@ -88,6 +90,7 @@ public class Settings : PluginComponent {
         MuteInBackground = config.Bind("Misc", "Mute In Background", false, --order, browsable: false);
         RunInBackground = config.Bind("Misc", "Run In Background", false, --order, browsable: false);
         IgnoreInputWhenLoseFocus = config.Bind("Misc", "Ignore Input When Lose Focus", false, --order, browsable: false);
+        PauseGameWhileMenuOpen = config.Bind("General", "Pause Game While Menu Is Open", true, --order, browsable: false);
         SkipTitleScreen = config.Bind("Misc", "Skip Title Screen", true, --order, browsable: false);
         QuickRestart = config.Bind("Misc", "Quick Restart", new KeyboardShortcut(KeyCode.R), --order);
         LevelSelector = config.Bind("Misc", "Level Selector", new KeyboardShortcut(KeyCode.BackQuote), --order);
@@ -154,6 +157,8 @@ public class Settings : PluginComponent {
     }
 
     private void Update() {
-        OnKeyUpdate?.Invoke();
+        if (!DebugMenuRoot.MenuIsOpen()) {
+            OnKeyUpdate?.Invoke();
+        }
     }
 }
