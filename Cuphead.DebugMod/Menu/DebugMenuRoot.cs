@@ -418,7 +418,7 @@ public class DebugMenuRoot : PluginComponent {
             }
             foreach (StageDefinition stage in group.Stages) {
                 BuildBossTab(list, stage.Id, stage.Label, y);
-                y += 50f;
+                y += MenuTheme.SidebarStageStep;
             }
         }
 
@@ -566,7 +566,7 @@ public class DebugMenuRoot : PluginComponent {
         rowRect.anchorMax = new Vector2(1f, 1f);
         rowRect.pivot = new Vector2(0f, 1f);
         rowRect.anchoredPosition = new Vector2(0f, -y);
-        rowRect.sizeDelta = new Vector2(0f, 46f);
+        rowRect.sizeDelta = new Vector2(0f, MenuTheme.SidebarStageHeight);
 
         // the row's own image carries the hover tint; the highlight child paints the
         // selection on top of it (invisible until selected)
@@ -579,7 +579,7 @@ public class DebugMenuRoot : PluginComponent {
 
         GameObject labelGo = Ui.Create("Label", row.transform);
         Ui.Stretch(labelGo);
-        tab.Label = Ui.Label(labelGo, label, MenuTheme.FontSizeLabel, MenuTheme.Text, TextAnchor.MiddleLeft);
+        tab.Label = Ui.Label(labelGo, label, MenuTheme.FontSizeSidebarStage, MenuTheme.Text, TextAnchor.MiddleLeft);
         RectTransform labelRect = Ui.Rect(labelGo);
         labelRect.offsetMin = new Vector2(MenuTheme.Padding + 12f, 0f);
 
@@ -709,7 +709,7 @@ public class DebugMenuRoot : PluginComponent {
         if (scrollIntoView && !globals && selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
             float viewportHeight = sidebarViewportRect.rect.height;
             float maxScroll = Mathf.Max(0f, sidebarListRect.rect.height - viewportHeight);
-            float rowBottom = selectedTab.Y + 46f;
+            float rowBottom = selectedTab.Y + MenuTheme.SidebarStageHeight;
             if (selectedTab.Y < sidebarScrollY) {
                 sidebarScrollY = selectedTab.Y;
             } else if (rowBottom > sidebarScrollY + viewportHeight) {

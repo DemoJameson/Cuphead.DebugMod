@@ -60,6 +60,8 @@ internal static class MenuTheme {
     public static readonly float DifficultyTabsHeight = 58f;
     public static readonly float FooterHeight = 40f;
     public static readonly float SidebarWidth = 220f;
+    public static readonly float SidebarStageHeight = 38f;
+    public static readonly float SidebarStageStep = 40f;
     public static readonly float RowHeight = 46f;
     public static readonly float SectionHeight = 38f;
     public static readonly float Padding = 10f;
@@ -73,6 +75,7 @@ internal static class MenuTheme {
     // Text
     public static readonly int FontSizeTitle = 28;
     public static readonly int FontSizeLabel = 21;
+    public static readonly int FontSizeSidebarStage = 18;
     public static readonly int FontSizeSmall = 16;
     public static readonly int FontSizeTiny = 12;
     public static readonly int FontSizeButton = 20;
