@@ -30,7 +30,7 @@ internal sealed class RngPage {
 
     private Level.Mode selectedDifficulty = Level.Mode.Normal;
     private string selectedStage;
-    private bool showingGlobals;
+    private bool showingGlobals = true;
     private readonly HashSet<string> expanded = new HashSet<string>();
 
     private Level.Mode EffectiveMode {
@@ -331,7 +331,7 @@ internal sealed class RngPage {
             }
         }
 
-        y = AddNote(y, "Other bosses are still set up in the legacy settings window (F1). Hover the badge on each card for how its randomness works.");
+        y = AddNote(y, "Hover over the badge on each card to see how its randomness works.");
 
         content.sizeDelta = new Vector2(0f, y + 12f);
         content.anchoredPosition = new Vector2(0f, Mathf.Clamp(scrollY, 0f, Mathf.Max(0f, content.sizeDelta.y)));
