@@ -505,12 +505,13 @@ internal static class RngSpots {
     public const string RobotHeadHeight = "Robot/HeliHead/Height";
     public const string RobotGemColor = "Robot/Inventor/GemColor";
 
-    // Sally Stage Play (act 1's attack cycle and Sally's jump/teleport cycles are rolled
-    // once per fight and walked)
+    // Sally Stage Play (act 1 and phase 2 attack cycles, plus Sally's jump/teleport
+    // cycles, are rolled once per fight and walked)
     public const string SallyMainPattern = "SallyStagePlay/Main/Pattern";
     public const string SallyJumpType = "SallyStagePlay/Main/JumpType";
     public const string SallyJumpCount = "SallyStagePlay/Main/JumpCount";
     public const string SallyTeleportOffset = "SallyStagePlay/Main/TeleportOffset";
+    public const string SallyPhase2Pattern = "SallyStagePlay/House/Pattern";
     public const string SallyAngelPattern = "SallyStagePlay/Angel/PatternRow";
     public const string SallyAngelStart = "SallyStagePlay/Angel/Start";
 
@@ -1378,6 +1379,11 @@ internal static class RngSpots {
             SallyTeleportOffset, "Phase 1", "Teleport Offset", RngShape.StartPool, true, false,
             mode => SallyTeleportOptions(mode),
             "How far Sally's first teleport lands from center screen; she then walks the offset cycle with every further teleport."
+        ),
+        new RngSpot(
+            SallyPhase2Pattern, "Phase 2", "Overall Pattern", RngShape.StartPool, true, true,
+            mode => SallyPhase2PatternOptions(mode),
+            "Which attack Sally begins phase 2 with; the game then advances through her phase-2 pattern cycle. Window attackers are independent and are not part of this cycle."
         ),
         new RngSpot(
             SallyAngelPattern, "Phase 3", "Angel Pattern", RngShape.Choice, true, false,
@@ -3618,8 +3624,8 @@ internal static class RngSpots {
 
     // ------------------------------------------------------------------
     // Sally Stage Play option enumeration. The per-difficulty state data
-    // comes from LevelProperties.SallyStagePlay.GetMode(mode); the Main
-    // state holds act 1's data.
+    // comes from LevelProperties.SallyStagePlay.GetMode(mode); Main and
+    // House hold the act 1 and phase 2 attack cycles.
     // ------------------------------------------------------------------
 
     private static readonly Dictionary<Level.Mode, LevelProperties.SallyStagePlay.State[]> SallyStatesCache = new Dictionary<Level.Mode, LevelProperties.SallyStagePlay.State[]>();
@@ -3653,6 +3659,25 @@ internal static class RngSpots {
                 options[i] = new RngOption(SallyPatternLabel(states[0].patterns[i]), i);
             }
             return options;
+        } catch (Exception) {
+        }
+        return new RngOption[0];
+    }
+
+    private static RngOption[] SallyPhase2PatternOptions(Level.Mode mode) {
+        try {
+            LevelProperties.SallyStagePlay.State[] states = SallyStatesFor(mode);
+            foreach (LevelProperties.SallyStagePlay.State state in states) {
+                if (state.stateName != LevelProperties.SallyStagePlay.States.House) {
+                    continue;
+                }
+                LevelProperties.SallyStagePlay.Pattern[] pattern = state.patterns;
+                RngOption[] options = new RngOption[pattern.Length];
+                for (int i = 0; i < pattern.Length; i++) {
+                    options[i] = new RngOption(SallyPatternLabel(pattern[i]), i);
+                }
+                return options;
+            }
         } catch (Exception) {
         }
         return new RngOption[0];

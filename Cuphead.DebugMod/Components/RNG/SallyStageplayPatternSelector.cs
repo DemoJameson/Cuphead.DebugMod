@@ -30,6 +30,20 @@ internal class SallyStageplayPatternSelector {
             RngSpots.SallyMainPattern, Mode, states[0].patternIndex, states[0].patterns.Length, true);
     }
 
+    // The act-1 loop keeps running after CurrentState switches to House and advances the
+    // House index during the transition. Reapply the phase-2 start when OnPhase2 stops
+    // that loop, before the phase-2 pattern loop restarts.
+    [HarmonyPatch(typeof(SallyStagePlayLevelSally), nameof(SallyStagePlayLevelSally.OnPhase2))]
+    [HarmonyPostfix]
+    private static void PhaseTwoPatternManipulator(SallyStagePlayLevelSally __instance) {
+        LevelProperties.SallyStagePlay.State state = __instance.properties.CurrentState;
+        if (state.stateName != LevelProperties.SallyStagePlay.States.House || state.patterns.Length < 2) {
+            return;
+        }
+        state.patternIndex = RngState.Index(
+            RngSpots.SallyPhase2Pattern, Mode, state.patternIndex, state.patterns.Length, true);
+    }
+
     // Sally's three cycles are rolled once per fight in LevelInit. Jump type and jump
     // count advance before their first actual use, while teleport offset is read directly
     // and advances afterward.
