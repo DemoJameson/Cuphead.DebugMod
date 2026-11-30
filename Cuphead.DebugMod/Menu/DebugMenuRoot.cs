@@ -39,6 +39,7 @@ public class DebugMenuRoot : PluginComponent {
     private readonly HashSet<string> collapsedStageGroups = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<BossTab> bossTabs = new List<BossTab>();
     private BossTab globalsTab;
+    private BossTab equipmentTab;
     private RectTransform sidebarViewportRect;
     private RectTransform sidebarListRect;
     private RectTransform sidebarTrackRect;
@@ -77,6 +78,11 @@ public class DebugMenuRoot : PluginComponent {
     private void Open() {
         ApplyMenuTimeScale();
         RngProfiles.Initialize();
+        EquipmentIcons.EnsureLoaded(() => {
+            if (open && page != null && page.ShowingEquipment) {
+                page.Refresh();
+            }
+        });
         EnsureUi();
         prevCursorVisible = Cursor.visible;
         prevCursorLock = Cursor.lockState;
@@ -349,8 +355,11 @@ public class DebugMenuRoot : PluginComponent {
         sidebarRect.offsetMax = new Vector2(MenuTheme.SidebarWidth, -MenuTheme.HeaderHeight);
         Ui.Panel(sidebar, MenuTheme.SidebarBg);
 
-        BuildGlobalsButton(sidebar);
-        float rngHeaderY = MenuTheme.RowHeight + 8f;
+        const float navTop = 4f;
+        float navStep = MenuTheme.RowHeight + 4f;
+        globalsTab = BuildUtilityButton(sidebar, "Globals", "Globals", navTop, SelectGlobals);
+        equipmentTab = BuildUtilityButton(sidebar, "Equipment", "Equipment", navTop + navStep, SelectEquipment);
+        float rngHeaderY = navTop + navStep * 2f;
         GameObject sectionTitle = Ui.Create("SectionTitle", sidebar.transform);
         Ui.Band(sectionTitle, rngHeaderY, 38f);
         Ui.Panel(sectionTitle, MenuTheme.SectionBg);
@@ -529,30 +538,31 @@ public class DebugMenuRoot : PluginComponent {
         return area.Contains(local);
     }
 
-    private void BuildGlobalsButton(GameObject sidebar) {
-        globalsTab = new BossTab();
-        globalsTab.StageId = null;
+    private BossTab BuildUtilityButton(GameObject sidebar, string name, string label, float y, Action onClick) {
+        BossTab tab = new BossTab();
+        tab.StageId = null;
 
-        GameObject row = Ui.Create("Globals", sidebar.transform);
+        GameObject row = Ui.Create(name, sidebar.transform);
         RectTransform rowRect = Ui.Rect(row);
         rowRect.anchorMin = new Vector2(0f, 1f);
         rowRect.anchorMax = new Vector2(1f, 1f);
         rowRect.pivot = new Vector2(0f, 1f);
-        rowRect.anchoredPosition = new Vector2(0f, -4f);
+        rowRect.anchoredPosition = new Vector2(0f, -y);
         rowRect.sizeDelta = new Vector2(0f, MenuTheme.RowHeight);
-        Ui.MakeButton(row, SelectGlobals, MenuTheme.GlobalsButtonBg);
+        Ui.MakeButton(row, onClick, MenuTheme.GlobalsButtonBg);
 
         GameObject highlightGo = Ui.Create("Highlight", row.transform);
         Ui.Stretch(highlightGo);
-        globalsTab.Highlight = Ui.Panel(highlightGo, MenuTheme.GlobalsButtonSelectedBg);
-        RectTransform highlightRect = globalsTab.Highlight.rectTransform;
+        tab.Highlight = Ui.Panel(highlightGo, MenuTheme.GlobalsButtonSelectedBg);
+        RectTransform highlightRect = tab.Highlight.rectTransform;
         highlightRect.offsetMin = new Vector2(3f, 3f);
         highlightRect.offsetMax = new Vector2(-3f, -3f);
 
         GameObject labelGo = Ui.Create("Label", row.transform);
         Ui.Stretch(labelGo);
-        globalsTab.Label = Ui.Label(labelGo, "Globals", MenuTheme.FontSizeLabel,
+        tab.Label = Ui.Label(labelGo, label, MenuTheme.FontSizeLabel,
             MenuTheme.Text, TextAnchor.MiddleCenter);
+        return tab;
     }
 
     private void BuildBossTab(GameObject sidebar, string stageId, string label, float y) {
@@ -597,6 +607,12 @@ public class DebugMenuRoot : PluginComponent {
 
     private void SelectGlobals() {
         if (page != null && page.SelectGlobals()) {
+            HighlightStage();
+        }
+    }
+
+    private void SelectEquipment() {
+        if (page != null && page.SelectEquipment()) {
             HighlightStage();
         }
     }
@@ -685,28 +701,38 @@ public class DebugMenuRoot : PluginComponent {
             return;
         }
         bool globals = page.ShowingGlobals;
-        SetProfileControlsVisible(!globals);
-        titleLabel.text = globals ? "Cuphead DebugMod - Globals" : "Cuphead DebugMod - Stages";
+        bool equipment = page.ShowingEquipment;
+        bool stage = !globals && !equipment;
+        SetProfileControlsVisible(stage);
+        titleLabel.text = globals
+            ? "Cuphead DebugMod - Globals"
+            : (equipment ? "Cuphead DebugMod - Equipment" : "Cuphead DebugMod - Stages");
         footerHint.text = globals
             ? "F7 close - global settings save automatically to the BepInEx config"
-            : "F7 close - edits save to BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg";
+            : (equipment
+                ? "Equipment changes apply to the selected player and save to the current save file"
+                : "F7 close - edits save to BepInEx/config/Cuphead.DebugMod/rng_profiles.cfg");
 
         if (globalsTab != null) {
             globalsTab.Highlight.enabled = globals;
             globalsTab.Label.color = globals ? MenuTheme.WindowBg : MenuTheme.Text;
         }
+        if (equipmentTab != null) {
+            equipmentTab.Highlight.enabled = equipment;
+            equipmentTab.Label.color = equipment ? MenuTheme.WindowBg : MenuTheme.Text;
+        }
 
         string selected = page.SelectedStage;
         BossTab selectedTab = null;
         foreach (BossTab tab in bossTabs) {
-            bool active = !globals && tab.StageId == selected;
+            bool active = stage && tab.StageId == selected;
             tab.Highlight.enabled = active;
             tab.Label.color = active ? MenuTheme.WindowBg : MenuTheme.Text;
             if (active) {
                 selectedTab = tab;
             }
         }
-        if (scrollIntoView && !globals && selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
+        if (scrollIntoView && stage && selectedTab != null && sidebarViewportRect != null && sidebarListRect != null) {
             float viewportHeight = sidebarViewportRect.rect.height;
             float maxScroll = Mathf.Max(0f, sidebarListRect.rect.height - viewportHeight);
             float rowBottom = selectedTab.Y + MenuTheme.SidebarStageHeight;

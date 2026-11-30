@@ -30,8 +30,15 @@ internal sealed class RngPage {
 
     private Level.Mode selectedDifficulty = Level.Mode.Normal;
     private string selectedStage;
-    private bool showingGlobals = true;
+    private PageKind currentPage = PageKind.Globals;
+    private PlayerId selectedEquipmentPlayer = PlayerId.PlayerOne;
     private readonly HashSet<string> expanded = new HashSet<string>();
+
+    private enum PageKind {
+        Globals,
+        Equipment,
+        Stage
+    }
 
     private Level.Mode EffectiveMode {
         get {
@@ -93,26 +100,44 @@ internal sealed class RngPage {
         }
     }
 
-    public bool ShowingGlobals => showingGlobals;
+    public bool ShowingGlobals => currentPage == PageKind.Globals;
+    public bool ShowingEquipment => currentPage == PageKind.Equipment;
 
     /// <summary>Switches the page to another stage. Returns false when it was already shown.</summary>
     public bool SelectStage(string stageId) {
-        if (!showingGlobals && SelectedStage == stageId) {
+        if (currentPage == PageKind.Stage && SelectedStage == stageId) {
             return false;
         }
-        showingGlobals = false;
+        currentPage = PageKind.Stage;
         selectedStage = stageId;
         Refresh();
         return true;
     }
 
     public bool SelectGlobals() {
-        if (showingGlobals) {
+        if (currentPage == PageKind.Globals) {
             return false;
         }
-        showingGlobals = true;
+        currentPage = PageKind.Globals;
         Refresh();
         return true;
+    }
+
+    public bool SelectEquipment() {
+        if (currentPage == PageKind.Equipment) {
+            return false;
+        }
+        currentPage = PageKind.Equipment;
+        Refresh();
+        return true;
+    }
+
+    public void SelectEquipmentPlayer(PlayerId player) {
+        if (selectedEquipmentPlayer == player) {
+            return;
+        }
+        selectedEquipmentPlayer = player;
+        Refresh();
     }
 
     /// <summary>Refreshes only the profile/footer labels (used after in-place edits).</summary>
@@ -151,10 +176,19 @@ internal sealed class RngPage {
     }
 
     private void UpdateProfileHeader() {
-        if (showingGlobals) {
+        if (currentPage == PageKind.Globals) {
             profileLabel.text = "Globals";
             copyButton.gameObject.SetActive(false);
             footerStatus.text = "Global settings - changes save automatically";
+            canvasGroup.interactable = true;
+            canvasGroup.alpha = 1f;
+            return;
+        }
+        if (currentPage == PageKind.Equipment) {
+            profileLabel.text = "Equipment";
+            copyButton.gameObject.SetActive(false);
+            footerStatus.text = (selectedEquipmentPlayer == PlayerId.PlayerOne ? "Player 1" : "Player 2") +
+                " equipment - changes save to the current save file";
             canvasGroup.interactable = true;
             canvasGroup.alpha = 1f;
             return;
@@ -264,7 +298,7 @@ internal sealed class RngPage {
         }
 
         float y = 0f;
-        if (showingGlobals) {
+        if (currentPage == PageKind.Globals) {
             GlobalSettingsPage globals = new GlobalSettingsPage(content, ContentWidth, on => {
                 RngState.ResetSession();
                 if (!on) {
@@ -275,6 +309,13 @@ internal sealed class RngPage {
             y = globals.Build();
             content.sizeDelta = new Vector2(0f, y + 12f);
             content.anchoredPosition = new Vector2(0f, Mathf.Clamp(scrollY, 0f, Mathf.Max(0f, content.sizeDelta.y)));
+            return;
+        }
+        if (currentPage == PageKind.Equipment) {
+            EquipmentPage equipment = new EquipmentPage(content, ContentWidth, selectedEquipmentPlayer, Refresh);
+            y = equipment.Build();
+            content.sizeDelta = new Vector2(0f, y + 12f);
+            content.anchoredPosition = Vector2.zero;
             return;
         }
 
@@ -411,9 +452,17 @@ internal sealed class RngPage {
         }
 
         GameObject row = Ui.Row(tabs, "Tabs", MenuTheme.WindowBg, 0f, MenuTheme.DifficultyTabsHeight - Gap);
-        if (showingGlobals) {
+        if (currentPage == PageKind.Globals) {
             Ui.RowLabel(row, "Globals", MenuTheme.FontSizeLabel, MenuTheme.Text,
                 MenuTheme.Padding, MenuTheme.Padding);
+            return;
+        }
+        if (currentPage == PageKind.Equipment) {
+            Ui.RowLabel(row, "Equipment", MenuTheme.FontSizeLabel, MenuTheme.Text,
+                MenuTheme.Padding, 260f);
+            float equipmentRight = MenuTheme.Padding;
+            AddEquipmentPlayerTab(row, "Player 2", PlayerId.PlayerTwo, ref equipmentRight);
+            AddEquipmentPlayerTab(row, "Player 1", PlayerId.PlayerOne, ref equipmentRight);
             return;
         }
 
@@ -447,6 +496,27 @@ internal sealed class RngPage {
         } else if (hasStage && stage.OptionsKind == StageOptionsKind.Scoreboard) {
             AddScoreboardControls(row, ref right, options.Scoreboard);
         }
+    }
+
+    private void AddEquipmentPlayerTab(GameObject row, string label, PlayerId player, ref float right) {
+        const float width = 120f;
+        const float gap = 12f;
+        GameObject buttonGo = Ui.Create("EquipmentPlayer_" + player, row.transform);
+        RectTransform rect = Ui.Rect(buttonGo);
+        rect.anchorMin = new Vector2(1f, 0.5f);
+        rect.anchorMax = new Vector2(1f, 0.5f);
+        rect.pivot = new Vector2(1f, 0.5f);
+        rect.anchoredPosition = new Vector2(-right, 0f);
+        rect.sizeDelta = new Vector2(width, 36f);
+        right += width + gap;
+
+        bool selected = selectedEquipmentPlayer == player;
+        Ui.MakeButton(buttonGo, () => SelectEquipmentPlayer(player),
+            selected ? MenuTheme.Accent : MenuTheme.ButtonBg);
+        GameObject textGo = Ui.Create("Label", buttonGo.transform);
+        Ui.Stretch(textGo);
+        Ui.Label(textGo, label, MenuTheme.FontSizeButton,
+            selected ? MenuTheme.WindowBg : MenuTheme.Text, TextAnchor.MiddleCenter);
     }
 
     private void AddLoadBossButton(GameObject row, ref float right, StageLoadOptions options, float gap = 14f) {
