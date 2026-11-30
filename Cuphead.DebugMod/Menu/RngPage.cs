@@ -446,9 +446,6 @@ internal sealed class RngPage {
             AddDiceGateControls(row, ref right, options.DiceGate);
         } else if (hasStage && stage.OptionsKind == StageOptionsKind.Scoreboard) {
             AddScoreboardControls(row, ref right, options.Scoreboard);
-        } else {
-            Ui.RowLabel(row, "Difficulty", MenuTheme.FontSizeLabel, MenuTheme.TextDim,
-                MenuTheme.Padding, right + MenuTheme.Padding);
         }
     }
 
